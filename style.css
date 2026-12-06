@@ -189,3 +189,8 @@ footer.site{background:var(--brown);color:var(--on-brown);padding-block:2.5rem 5
 .logo-stage img{width:min(100%,460px);height:auto;animation:bob 5s ease-in-out infinite;border-radius:24px}
 @keyframes bob{50%{transform:translateY(-10px) rotate(-1deg)}}
 @media(max-width:860px){.logo-stage{order:-1}.logo-stage img{width:min(70%,300px)}}
+
+/* footer logo beside its text */
+.footbrand{display:flex;align-items:center;gap:1rem}
+.footbrand img{flex:none}
+.footbrand p{margin:0}
