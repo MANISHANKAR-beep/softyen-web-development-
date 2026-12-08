@@ -75,7 +75,7 @@ if(mroot){
     ["falooda|Special Royal Falooda","photos/09_falooda.jpg","50% 26%","Royal Pick"],
     ["jello|Double Jellos","photos/10_double_jellos.jpg","50% 45%","Fruity"],
     ["shakes|Oreo Shake","photos/11_thick_shake.jpg","50% 28%","Thick Shake"],
-    ["soda|Blueberry Soda","photos/12_chilled_soda.jpg","50% 38%","Chilled"],
+    ["soda|Blueberry Soda","photos/blueberry-takeaway.jpg","50% 38%","Chilled"],
     ["pizza|Mix Veg Pizza","photos/13_pizza.jpg","50% 50%","Cheesy"]
   ];
   var tab="all",q="";

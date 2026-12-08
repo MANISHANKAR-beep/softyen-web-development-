@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 26">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .piping { stroke-dasharray: 1; animation: pipe 1.15s cubic-bezier(.22,.61,.36,1) both; }
+      .spark { transform-origin: 80px 3px; animation: glint .5s .85s both; }
+      @keyframes pipe { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes glint { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+    }
+  </style>
+  <g fill="none" stroke="#754019" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path class="piping" pathLength="1" d="M2 18 Q17 17 31 19 T55 18 C62 15 56 10 53 14 S62 24 70 19 L66 8 L75 14 L80 6 L85 14 L94 8 L90 19 C98 24 110 18 107 14 S98 15 105 18 Q115 22 129 19 T158 18"/>
+    <path d="M71 22 Q80 24 89 22" stroke="#a46720"/>
+  </g>
+  <path class="spark" fill="#fff6d4" d="M80 0 L81 2 L84 3 L81 4 L80 6 L79 4 L76 3 L79 2Z"/>
+</svg>
