@@ -380,3 +380,17 @@ main,footer.site{position:relative;z-index:1}
   .btn:focus-visible{animation:gold-ring .55s ease-out}
   @keyframes gold-ring{from{outline:2px solid #c48a32;outline-offset:5px}to{outline-offset:2px}}
 }
+.cake-flourish{display:block;width:clamp(10rem,18vw,14rem);height:auto;margin:.25rem 0;pointer-events:none}
+
+/* A short gilded stroke under the navigation label. */
+#nav a{position:relative}
+#nav a::after{content:"";position:absolute;left:24%;right:24%;bottom:.2rem;height:2px;border-radius:2px;background:linear-gradient(90deg,#a26816,#fff1ac,#a26816);transform:scaleX(0);pointer-events:none}
+#nav a[aria-current]::after,#nav a:focus-visible::after,#nav a:active::after{transform:scaleX(1)}
+header.site :is(#nav a,.iconbtn):focus-visible{outline:2px solid var(--on-brand);outline-offset:3px}
+@media(hover:hover){#nav a:hover::after{transform:scaleX(1)}}
+@media(prefers-reduced-motion:no-preference){
+  #nav a::after{transition:transform .22s ease-out}
+  header.site :is(#nav a,.iconbtn):active{transform:translateY(1px) scale(.97)}
+}
+@media(prefers-reduced-motion:reduce){header.site :is(#nav a,.iconbtn):hover{transform:none}}
+
