@@ -419,3 +419,5 @@ header.site :is(#nav a,.iconbtn):focus-visible{outline:2px solid var(--on-brand)
 .lb-x{position:absolute;top:.8rem;right:.8rem}
 .lb-n{flex:none;margin:0 .4rem}
 @media(max-width:640px){.lb{flex-wrap:wrap;align-content:center}.lb-n{position:absolute;bottom:.8rem}.lb-prev{left:1rem}.lb-next{right:1rem}.lb-fig img{max-height:calc(100dvh - 9rem)}}
+
+input.invalid{border-color:var(--cherry)}

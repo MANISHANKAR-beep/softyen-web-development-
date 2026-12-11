@@ -24,12 +24,12 @@ function orderText(pay){
   var L=["Hi Softyen, I'd like to order:"];
   for(var k in cart){var c=cart[k];L.push("- "+c.qty+" x "+c.name+(c.note&&k.indexOf("cake|")===0?" ("+c.note+")":"")+" = "+rs(c.qty*c.price))}
   L.push("Total: "+rs(total()));
-  var nm=($("#cname")||{value:""}).value.trim(),nt=($("#cnote")||{value:""}).value.trim();
-  if(nm)L.push("Name: "+nm);if(nt)L.push("Note: "+nt);if(pay)L.push("Payment: "+pay);return L.join("\n")}
+  var nm=($("#cname")||{value:""}).value.trim(),nt=($("#cnote")||{value:""}).value.trim(),ph=($("#cphone")||{value:""}).value.trim();
+  if(nm)L.push("Name: "+nm);if(ph)L.push("Phone: "+ph);if(nt)L.push("Note: "+nt);if(pay)L.push("Payment: "+pay);return L.join("\n")}
 var fab=document.createElement("button");fab.className="cartfab";fab.hidden=true;fab.setAttribute("aria-label","Open order cart");document.body.appendChild(fab);
 var veil=document.createElement("div");veil.className="veil";veil.hidden=true;document.body.appendChild(veil);
 var dr=document.createElement("aside");dr.className="drawer";dr.setAttribute("aria-label","Your order");dr.setAttribute("aria-hidden","true");
-dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button class="iconbtn" id="cx" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list" id="clist"></div><div class="tot"><span>Total</span><span id="ctot"></span></div><input id="cname" placeholder="Your name (optional)" aria-label="Your name"><textarea id="cnote" rows="3" placeholder="Write a note" aria-label="Write a note"></textarea><div class="acts" style="margin-top:.8rem"><button class="btn ghost" id="cclear" type="button">Clear</button><button class="btn" id="cadd" type="button">Add to cart</button><button class="btn" id="cpay" type="button">Continue to payment</button></div></div>'+
+dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button class="iconbtn" id="cx" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list" id="clist"></div><div class="tot"><span>Total</span><span id="ctot"></span></div><input id="cname" placeholder="Your name *" aria-label="Your name (required)" aria-required="true" aria-describedby="cnerr" autocomplete="name" maxlength="60"><div id="cnerr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><input id="cphone" type="tel" inputmode="tel" placeholder="Phone number *" aria-label="Phone number (required)" aria-required="true" aria-describedby="cperr" autocomplete="tel" maxlength="16"><div id="cperr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><textarea id="cnote" rows="3" placeholder="Write a note" aria-label="Write a note"></textarea><div class="acts" style="margin-top:.8rem"><button class="btn ghost" id="cclear" type="button">Clear</button><button class="btn" id="cadd" type="button">Add to cart</button><button class="btn" id="cpay" type="button">Continue to payment</button></div></div>'+
 '<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><label class="payopt"><input type="radio" name="pm" value="Pay at the shop" checked><span>Pay at the shop<small>Pay when you pick up</small></span></label><label class="payopt off"><input type="radio" name="pm" value="Online" disabled><span>Pay online (UPI or card)<small>Coming soon</small></span></label><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
 document.body.appendChild(dr);
 function step(n){$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
@@ -38,8 +38,15 @@ fab.addEventListener("click",function(){openCart(true)});veil.addEventListener("
 document.addEventListener("keydown",function(e){if(e.key==="Escape")openCart(false)});
 $("#cclear").addEventListener("click",function(){cart={};save();$("#cnote").value="";sync()});
 $("#cadd").addEventListener("click",function(){openCart(false);var h=fab.innerHTML;fab.textContent="\u2713 Added to cart";setTimeout(sync,1400)});
-$("#cpay").addEventListener("click",function(){step(2)});$("#cback").addEventListener("click",function(){step(1)});
-$("#cname").addEventListener("input",sync);$("#cnote").addEventListener("input",sync);
+function phoneOk(v){var d=v.replace(/[\s\-()]/g,"");return /^(\+?91|0)?[6-9]\d{9}$/.test(d)}
+function needInfo(){var f=$("#cname"),p=$("#cphone"),nok=f.value.trim().length>0,pv=p.value.trim(),pok=phoneOk(pv);
+  f.classList.toggle("invalid",!nok);p.classList.toggle("invalid",!pok);
+  $("#cnerr").textContent=nok?"":"Please enter your name to continue.";
+  $("#cperr").textContent=pok?"":(pv?"Please enter a valid 10-digit phone number.":"Please enter your phone number to continue.");
+  if(!nok)f.focus();else if(!pok)p.focus();return !(nok&&pok)}
+$("#cpay").addEventListener("click",function(){if(needInfo())return;step(2)});
+$("#cwa").addEventListener("click",function(e){if(!$("#cname").value.trim()||!phoneOk($("#cphone").value)){e.preventDefault();step(1);needInfo()}});$("#cback").addEventListener("click",function(){step(1)});
+$("#cname").addEventListener("input",function(){if(this.value.trim()){this.classList.remove("invalid");$("#cnerr").textContent=""}sync()});$("#cphone").addEventListener("input",function(){if(phoneOk(this.value)){this.classList.remove("invalid");$("#cperr").textContent=""}sync()});$("#cnote").addEventListener("input",sync);
 function sync(){
   var n=count();fab.hidden=n===0;fab.innerHTML='<span>\uD83D\uDED2 '+n+(n===1?" item":" items")+'</span><span>'+rs(total())+'</span>';
   var h="";for(var k in cart){var c=cart[k];h+='<div class="line"><div class="t"><b>'+esc(c.name)+'</b><small>'+rs(c.price)+' each'+(c.note?' \u00B7 '+esc(c.note):'')+'</small></div><div class="qty" style="display:flex"><button data-cart="-1" data-id="'+esc(k)+'" aria-label="Remove one">\u2212</button><span class="n" style="display:inline-block">'+c.qty+'</span><button data-cart="1" data-id="'+esc(k)+'" aria-label="Add one">+</button></div></div>'}
