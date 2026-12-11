@@ -247,6 +247,7 @@ if(cb){
     if(!m||h<1||h>12||mi>59){er.textContent="Enter a time like 5 or 5:30, then pick AM or PM.";return ""}
     er.textContent="";return h+":"+(mi<10?"0":"")+mi+" "+$("#b-tp").value}
   function msgOf(){return $("#b-msg").value.trim()}
+  function noteOf(){var n=$("#b-note");return n?n.value.replace(/\s+/g," ").trim().slice(0,200):""}
   function extras(){return $$("input[type=checkbox]",exBox).filter(function(c){return c.checked}).map(function(c){return +c.value})}
   function price(){var it=cat().items[+flSel.value];if(!it)return 0;var k=kgv(),half=it[1],full=it[2]||half*2,base;
     if(cat().fixed)base=half;else if(k<=0.5&&half)base=half;else if(k===1)base=full;else base=Math.round(k*full);
@@ -277,7 +278,7 @@ if(cb){
   cb.addEventListener("input",draw);$("#b-th").addEventListener("blur",timeV);cb.addEventListener("change",draw);
   cb.addEventListener("submit",function(e){e.preventDefault();
     var it=cat().items[+flSel.value],szl=szLabel(),ex=extras().map(function(i){return EXTRAS[i][0]});
-    var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+($("#b-date").value?", pick-up: "+$("#b-date").value+(timeV()?" at "+timeV():""):(timeV()?", pick-up time: "+timeV():""));
+    var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+(noteOf()?", note for shop: \""+noteOf()+"\"":"")+($("#b-date").value?", pick-up: "+$("#b-date").value+(timeV()?" at "+timeV():""):(timeV()?", pick-up time: "+timeV():""));
     var id="cake|"+it[0]+"|"+note;addItem(id,{name:it[0]+" cake",price:price(),note:note},1);openCart(true)});
   fillFl();
   $("#tables").innerHTML=CAKES.map(function(c){return '<div class="ptable"><h2>'+esc(c.title)+'</h2><table><thead><tr><th>Flavour</th>'+(c.fixed?'<th>250 gm</th>':'<th>½ kg</th><th>1 kg</th>')+'</tr></thead><tbody>'+c.items.map(function(it){return '<tr><td>'+esc(it[0])+'</td>'+(c.fixed?'<td>'+rs(it[1])+'</td>':'<td>'+(it[1]?rs(it[1]):"–")+'</td><td>'+(it[2]?rs(it[2]):"–")+'</td>')+'</tr>'}).join("")+'</tbody></table></div>'}).join("")+'<div class="ptable"><h2>Extra charges</h2><table><thead><tr><th>Design</th><th>½ kg</th><th>1 kg</th></tr></thead><tbody>'+EXTRAS.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+rs(x[1])+'</td><td>'+rs(x[2])+'</td></tr>'}).join("")+'</tbody></table></div>';
