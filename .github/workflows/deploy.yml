@@ -19,6 +19,8 @@ jobs:
           ref: ${{ github.sha }}
       - name: Verify deployment revision
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Name the branch for Vercel
+        run: git checkout -B "$GITHUB_REF_NAME"
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
