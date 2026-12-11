@@ -175,11 +175,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brown);b
 .drawer .acts .btn{flex:1;justify-content:center}
 .drawer textarea{margin-top:.6rem;font-size:.85rem}
 /* cakes */
-.vibe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:1rem;margin-bottom:1rem}
-.vibe-card{background:var(--surface);color:var(--fg);border:3px solid var(--brown);border-radius:20px;padding:.5rem;box-shadow:0 6px 0 var(--brown);cursor:pointer;text-align:center;font:800 .95rem var(--text);display:flex;flex-direction:column;gap:.45rem;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s,background .18s}
-.vibe-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;border:2px solid var(--line)}
-.vibe-card:hover{transform:translateY(-4px) rotate(-1deg);box-shadow:0 10px 0 var(--brown)}
-.vibe-card.on{background:var(--brand);color:var(--on-brand);transform:translateY(-2px);box-shadow:0 8px 0 var(--brown)}
 .cakegrid{display:grid;grid-template-columns:1fr 1.1fr;gap:2rem;align-items:start}
 .cakegrid>*{min-width:0}
 .stage{position:sticky;top:calc(84px + env(safe-area-inset-top,0px));background:var(--soft);border:3px solid var(--brown);box-shadow:0 10px 0 var(--brown);border-radius:28px;padding:1.25rem;text-align:center}
@@ -298,16 +293,14 @@ main,footer.site{position:relative;z-index:1}
 :root[data-theme="dark"] .home-bg.subtle .treat{opacity:.13}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .home-bg .treat{opacity:.25;filter:drop-shadow(0 0 1px rgba(255,248,231,.45))}:root:not([data-theme="light"]) .home-bg.subtle .treat{opacity:.13}}
 :root[data-theme="dark"] .btn{border-color:var(--brand);box-shadow:0 5px 0 rgba(255,180,0,.38)}
-:root[data-theme="dark"] .crave-card,:root[data-theme="dark"] .vibe-card,:root[data-theme="dark"] .card,:root[data-theme="dark"] .ptable,:root[data-theme="dark"] .stage,:root[data-theme="dark"] .pick{border-color:rgba(255,180,0,.45);box-shadow:0 8px 0 rgba(0,0,0,.45)}
-:root[data-theme="dark"] .crave-img{border-bottom-color:rgba(255,180,0,.45)}
+:root[data-theme="dark"] .crave-card,:root[data-theme="dark"] :root[data-theme="dark"] .crave-img{border-bottom-color:rgba(255,180,0,.45)}
 :root[data-theme="dark"] .group-thumb{border-color:var(--brand);box-shadow:0 4px 0 rgba(255,180,0,.35)}
 :root[data-theme="dark"] .hero .btn.ghost,:root[data-theme="dark"] .panel .btn{background:rgba(255,248,231,.48);color:var(--on-brand);border-color:var(--brown);box-shadow:0 5px 0 var(--brown)}
 :root[data-theme="dark"] .panel .btn{background:var(--brown);color:#FFF1CC}
 :root[data-theme="dark"] .drawer .btn.ghost{background:transparent;color:var(--fg);border-color:var(--brand);box-shadow:0 5px 0 rgba(255,180,0,.38)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .btn{border-color:var(--brand);box-shadow:0 5px 0 rgba(255,180,0,.38)}
-  :root:not([data-theme="light"]) .crave-card,:root:not([data-theme="light"]) .vibe-card,:root:not([data-theme="light"]) .card,:root:not([data-theme="light"]) .ptable,:root:not([data-theme="light"]) .stage,:root:not([data-theme="light"]) .pick{border-color:rgba(255,180,0,.45);box-shadow:0 8px 0 rgba(0,0,0,.45)}
-  :root:not([data-theme="light"]) .crave-img{border-bottom-color:rgba(255,180,0,.45)}
+  :root:not([data-theme="light"]) .crave-card,:root:not([data-theme="light"])   :root:not([data-theme="light"]) .crave-img{border-bottom-color:rgba(255,180,0,.45)}
   :root:not([data-theme="light"]) .group-thumb{border-color:var(--brand);box-shadow:0 4px 0 rgba(255,180,0,.35)}
   :root:not([data-theme="light"]) .hero .btn.ghost{background:rgba(255,248,231,.48);color:var(--on-brand);border-color:var(--brown);box-shadow:0 5px 0 var(--brown)}
   :root:not([data-theme="light"]) .panel .btn{background:var(--brown);color:#FFF1CC;border-color:var(--brown);box-shadow:0 5px 0 var(--brown)}

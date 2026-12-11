@@ -168,7 +168,7 @@ if(banner){
     }
   }
   document.addEventListener("click",function(e){
-    var trg=e.target.closest(".btn, .logo-card, .vibe-card, .tabs button");
+    var trg=e.target.closest(".btn, .logo-card, .tabs button");
     if(trg)burst(e.clientX,e.clientY);
   });
 
@@ -201,7 +201,7 @@ if(banner){
       });
     }
 
-    var revs=$$(".sec-head, .pick, .gal img, .strip, .crave-card, .vibe-card, .card, .ptable");
+    var revs=$$(".sec-head, .pick, .gal img, .strip, .crave-card, .card, .ptable");
     if("IntersectionObserver" in window){
       var io=new IntersectionObserver(function(es){
         es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}});
@@ -280,19 +280,6 @@ if(cb){
     var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+($("#b-date").value?", pick-up: "+$("#b-date").value+(timeV()?" at "+timeV():""):(timeV()?", pick-up time: "+timeV():""));
     var id="cake|"+it[0]+"|"+note;addItem(id,{name:it[0]+" cake",price:price(),note:note},1);openCart(true)});
   fillFl();
-  var vibes=$("#cake-vibes");
-  if(vibes){
-    vibes.addEventListener("click",function(e){
-      var btn=e.target.closest(".vibe-card");if(!btn)return;
-      $$(".vibe-card",vibes).forEach(function(x){x.classList.toggle("on",x===btn)});
-      catSel.value=btn.dataset.cat;fillFl();
-      var want=btn.dataset.fl,items=cat().items;
-      for(var idx=0;idx<items.length;idx++){if(items[idx][0]===want){flSel.value=String(idx);break}}
-      fillSize();
-      var stg=$(".stage");
-      if(stg){stg.classList.remove("pop");void stg.offsetWidth;stg.classList.add("pop")}
-    });
-  }
   $("#tables").innerHTML=CAKES.map(function(c){return '<div class="ptable"><h2>'+esc(c.title)+'</h2><table><thead><tr><th>Flavour</th>'+(c.fixed?'<th>250 gm</th>':'<th>½ kg</th><th>1 kg</th>')+'</tr></thead><tbody>'+c.items.map(function(it){return '<tr><td>'+esc(it[0])+'</td>'+(c.fixed?'<td>'+rs(it[1])+'</td>':'<td>'+(it[1]?rs(it[1]):"–")+'</td><td>'+(it[2]?rs(it[2]):"–")+'</td>')+'</tr>'}).join("")+'</tbody></table></div>'}).join("")+'<div class="ptable"><h2>Extra charges</h2><table><thead><tr><th>Design</th><th>½ kg</th><th>1 kg</th></tr></thead><tbody>'+EXTRAS.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+rs(x[1])+'</td><td>'+rs(x[2])+'</td></tr>'}).join("")+'</tbody></table></div>';
 }
 /* contact */
