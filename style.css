@@ -455,11 +455,23 @@ input.invalid{border-color:var(--cherry)}
 }
 .swirl-seal:focus-visible{outline:3px dashed var(--brown);outline-offset:6px}
 @media(prefers-reduced-motion:no-preference){
- .cone-fan .cone{animation:cone-bob 4.8s ease-in-out infinite}
- .cone-fan .cone:nth-child(2){animation-delay:-3.2s}
- .cone-fan .cone:nth-child(3){animation-delay:-1.6s}
+ /* The centre waffle cone paints last, but rises between the two side cones. */
+ .cone-fan .cone{--rise-delay:.12s;transform-origin:250px 420px}
+ .cone-fan .cone:nth-child(3){--rise-delay:.46s}
+ .cone-fan .cone:nth-child(2){--rise-delay:.8s}
+ .cone-fan.entering .cone{
+   animation:cone-pop .68s ease-out var(--rise-delay) backwards,
+             cone-bob 4.8s ease-in-out calc(var(--rise-delay) + .68s) infinite;
+ }
+ .cone-fan.waiting .cone{animation-play-state:paused}
+ @keyframes cone-pop{
+   0%{transform:translateY(300px) scale(.58)}
+   58%{transform:translateY(-18px) scale(1.015)}
+   79%{transform:translateY(8px) scale(.99)}
+   100%{transform:translateY(0) scale(1)}
+ }
  @keyframes cone-bob{50%{transform:translateY(-14px)}}
- @media(hover:hover){.swirl-seal:hover{transform:rotate(2deg) scale(1.035)}}
+ @media(hover:hover){.swirl-seal:hover{transform:scale(1.035)}}
 }
 @media(max-width:620px) and (max-height:790px){
  .hero{padding-top:3.1rem}
@@ -467,3 +479,6 @@ input.invalid{border-color:var(--cherry)}
  .swirl-seal{width:min(60vw,218px);margin-top:1.5rem}
  .hero-copy .cake-flourish{width:7rem}
 }
+
+/* Keep the menu prompt on the rim while the cones move independently. */
+@media(min-width:941px){.swirl-seal{width:min(100%,504px);margin-top:-38px}}
