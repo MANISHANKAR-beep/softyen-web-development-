@@ -284,11 +284,37 @@ if(cb){
   catSel.addEventListener("change",fillFl);flSel.addEventListener("change",fillSize);
   cb.addEventListener("input",draw);$("#b-th").addEventListener("blur",timeV);cb.addEventListener("change",draw);
   cb.addEventListener("submit",function(e){e.preventDefault();
+    var pickupTime=timeV();
+    if(!pickupTime){
+      $("#b-th").focus();
+      return;
+    }
     var it=cat().items[+flSel.value],szl=szLabel(),ex=extras().map(function(i){return EXTRAS[i][0]});
-    var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+(noteOf()?", note for shop: \""+noteOf()+"\"":"")+($("#b-date").value?", pick-up: "+$("#b-date").value+(timeV()?" at "+timeV():""):(timeV()?", pick-up time: "+timeV():""));
+    var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+(noteOf()?", note for shop: \""+noteOf()+"\"":"")+", pick-up: "+$("#b-date").value+" at "+pickupTime;
     var id="cake|"+it[0]+"|"+note;addItem(id,{name:it[0]+" cake",price:price(),note:note},1);openCart(true)});
   fillFl();
   $("#tables").innerHTML=CAKES.map(function(c){return '<div class="ptable"><h2>'+esc(c.title)+'</h2><table><thead><tr><th>Flavour</th>'+(c.fixed?'<th>250 gm</th>':'<th>½ kg</th><th>1 kg</th>')+'</tr></thead><tbody>'+c.items.map(function(it){return '<tr><td>'+esc(it[0])+'</td>'+(c.fixed?'<td>'+rs(it[1])+'</td>':'<td>'+(it[1]?rs(it[1]):"–")+'</td><td>'+(it[2]?rs(it[2]):"–")+'</td>')+'</tr>'}).join("")+'</tbody></table></div>'}).join("")+'<div class="ptable"><h2>Extra charges</h2><table><thead><tr><th>Design</th><th>½ kg</th><th>1 kg</th></tr></thead><tbody>'+EXTRAS.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+rs(x[1])+'</td><td>'+rs(x[2])+'</td></tr>'}).join("")+'</tbody></table></div>';
+  // Keep each column independent so short price lists close up naturally.
+  var tables=$("#tables");
+  var cards=Array.from(tables.children);
+  function arrangePrices(){
+    var count=Math.min(3, Math.max(1,Math.floor((tables.clientWidth+24)/344)));
+    if(tables.childElementCount===count && tables.firstElementChild.classList.contains("price-column")) return;
+    var columns=Array.from({length:count},function(){
+      var column=document.createElement("div");
+      column.className="price-column";
+      return column;
+    });
+    cards.slice(0,-1).forEach(function(card,index){
+      var column=columns[index%count];
+      column.appendChild(card);
+      if(CAKES[index].id==="icecake") column.appendChild(cards[cards.length-1]);
+    });
+    tables.replaceChildren(...columns);
+  }
+  arrangePrices();
+  new ResizeObserver(arrangePrices).observe(tables);
+
 }
 /* contact */
 var cf=$("#contactform");
