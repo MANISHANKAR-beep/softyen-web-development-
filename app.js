@@ -85,8 +85,8 @@ if(mroot){
     ["soda|Blueberry Soda","photos/blueberry-takeaway.jpg","50% 38%","Chilled"],
     ["pizza|Mix Veg Pizza","photos/13_pizza.jpg","50% 50%","Cheesy"]
   ];
-  var tab="all",q="";
-  var tabsEl=$("#tabs");tabsEl.innerHTML=window.TABS.map(function(t){return '<button data-t="'+t[0]+'"'+(t[0]==="all"?' class="on"':'')+'>'+t[1]+'</button>'}).join("");
+  var tab=new URLSearchParams(location.search).get("category")==="ice"?"ice":"all",q="";
+  var tabsEl=$("#tabs");tabsEl.innerHTML=window.TABS.map(function(t){return '<button data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+'</button>'}).join("");
   function drawSpot(){
     if(!mspot)return;
     if(tab!=="all"||q){mspot.innerHTML="";return}
