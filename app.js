@@ -14,8 +14,59 @@ var nb=$("#navbtn"),nav=$("#nav");if(nb)nb.addEventListener("click",function(){n
 /* item lookup */
 var ITEMS={};MENU.forEach(function(g){g.items.forEach(function(it){ITEMS[g.id+"|"+it[0]]={name:it[0],price:it[1],note:it[2]||"",group:g.title}})});
 /* cart */
-var cart={};try{cart=JSON.parse(sget("softyen-cart")||"{}")||{}}catch(e){cart={}}
-function save(){sset("softyen-cart",JSON.stringify(cart))}
+var livePickup=!!document.querySelector('meta[name="pickup-api"][content="/pickup/orders"]');
+if(livePickup){
+  // Homepage promotions must agree with the orderable products.
+  $$('button[data-add][data-id]').forEach(function(button){
+    var card=button.closest('.crave-card'), item=ITEMS[button.dataset.id];
+    if(!card)return;
+    if(!item){card.remove();return}
+    var tag=card.querySelector('.pr');if(tag)tag.textContent=rs(item.price);
+  });
+  var highlights=[
+    ['eggless|Vanilla','special|Red Velvet','special|Lotus Biscoff'],
+    ['softy|Vanilla Cup / Cone','waffle|Mango Mania','falooda|Special Royal Falooda'],
+    ['fast|Cheese Burger','pizza|Mix Veg Pizza','combo|Combo 4'],
+    ['shakes|Mango Shake','shakes|Oreo Shake','shakes|KitKat Shake']
+  ];
+  $$('.panel').forEach(function(panel,index){
+    if(!highlights[index])return;
+    $$('li',panel).forEach(function(li,i){
+      var key=highlights[index][i];if(!key)return;
+      var item=ITEMS[key],value=item&&item.price;
+      if(!index){
+        var group=CAKES.find(function(g){return g.id===key.split('|')[0]});
+        var cake=group&&group.items.find(function(r){return r[0]===key.split('|')[1]});
+        value=cake&&cake[1];
+      }
+      if(value)li.lastElementChild.textContent=rs(value);else li.remove();
+    });
+    if(index===3){
+      var shakes=MENU.find(function(g){return g.id==='shakes'});
+      panel.querySelector('p').textContent=(shakes&&shakes.items.length?'Thick shakes from '+rs(Math.min.apply(null,shakes.items.map(function(r){return r[1]})))+', plus ':'')+'Ice cream sodas and chilled sodas.';
+    }
+  });
+}
+var cartStorage=livePickup?"softyen-connected-cart":"softyen-cart";
+var cart={};try{cart=JSON.parse(sget(cartStorage)||"{}")||{}}catch(e){cart={}}
+if(livePickup&&window.revision){
+ var changed=false;
+ Object.keys(cart).forEach(function(id){
+  var c=cart[id],next=ITEMS[id]&&ITEMS[id].price;
+  if(c.cake){
+   var g=CAKES.find(function(x){return x.id===c.cake.id.split('|')[0]});
+   var row=g&&g.items.find(function(r){return g.id+'|'+r[0]===c.cake.id});
+   var small=c.cake.grams<=500;
+   if(row&&row[small?1:2]){
+    next=small?row[1]:Math.round(row[2]*c.cake.grams/1000);
+    EXTRAS.forEach(function(extra){if(c.cake.extras.includes(extra[0]))next+=extra[small?1:2]});
+   }
+  }
+  if(c.price!==next){changed=true;if(!next)delete cart[id];else c.price=next}
+ });
+ if(changed){save();window.addEventListener('load',function(){alert('The menu changed. Unavailable items were removed and prices updated. Please review your cart.')})}
+}
+function save(){sset(cartStorage,JSON.stringify(cart))}
 function count(){var n=0;for(var k in cart)n+=cart[k].qty;return n}
 function total(){var t=0;for(var k in cart)t+=cart[k].qty*cart[k].price;return t}
 function addItem(id,obj,d){var c=cart[id];if(!c){if(d<=0)return;c=cart[id]={name:obj.name,price:obj.price,note:obj.note||"",qty:0}}
@@ -32,8 +83,8 @@ var dr=document.createElement("aside");dr.className="drawer";dr.setAttribute("ar
 dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button class="iconbtn" id="cx" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list" id="clist"></div><div class="tot"><span>Total</span><span id="ctot"></span></div><input id="cname" placeholder="Your name *" aria-label="Your name (required)" aria-required="true" aria-describedby="cnerr" autocomplete="name" maxlength="60"><div id="cnerr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><input id="cphone" type="tel" inputmode="tel" placeholder="Phone number *" aria-label="Phone number (required)" aria-required="true" aria-describedby="cperr" autocomplete="tel" maxlength="16"><div id="cperr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><textarea id="cnote" rows="3" placeholder="Write a note" aria-label="Write a note"></textarea><div class="acts" style="margin-top:.8rem"><button class="btn ghost" id="cclear" type="button">Clear</button><button class="btn" id="cadd" type="button">Add to cart</button><button class="btn" id="cpay" type="button">Continue to payment</button></div></div>'+
 '<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><label class="payopt"><input type="radio" name="pm" value="Pay at the shop" checked><span>Pay at the shop<small>Pay when you pick up</small></span></label><label class="payopt off"><input type="radio" name="pm" value="Online" disabled><span>Pay online (UPI or card)<small>Coming soon</small></span></label><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
 document.body.appendChild(dr);
-function step(n){$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
-function openCart(o){dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){step(1);$("#cx").focus()}}
+function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
+function openCart(o){if(pending&&count())return;dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){step(1);$("#cx").focus()}}
 fab.addEventListener("click",function(){openCart(true)});veil.addEventListener("click",function(){openCart(false)});$("#cx").addEventListener("click",function(){openCart(false)});$("#cx2").addEventListener("click",function(){openCart(false)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")openCart(false)});
 $("#cclear").addEventListener("click",function(){cart={};save();$("#cnote").value="";sync()});
@@ -47,11 +98,70 @@ function needInfo(){var f=$("#cname"),p=$("#cphone"),nok=f.value.trim().length>0
 $("#cpay").addEventListener("click",function(){if(needInfo())return;step(2)});
 $("#cwa").addEventListener("click",function(e){if(!$("#cname").value.trim()||!phoneOk($("#cphone").value)){e.preventDefault();step(1);needInfo()}});$("#cback").addEventListener("click",function(){step(1)});
 $("#cname").addEventListener("input",function(){if(this.value.trim()){this.classList.remove("invalid");$("#cnerr").textContent=""}sync()});$("#cphone").addEventListener("input",function(){if(phoneOk(this.value)){this.classList.remove("invalid");$("#cperr").textContent=""}sync()});$("#cnote").addEventListener("input",sync);
+var checkoutEnabled=document.querySelector('meta[name="pickup-api"]');
+if(checkoutEnabled){
+  var submit=document.createElement('button');
+  submit.className='btn'; submit.textContent='Place order';
+  $('#cwa').replaceWith(submit);
+  $('#cnote').maxLength=500;
+  var feedback=$('#step2 .muted');
+  feedback.setAttribute('role','status');
+  var pending=false;
+  function resetPayment(){
+    feedback.textContent=livePickup?'This places a real takeaway order. Pay at pickup.':'Pay at pickup. This test order will appear in the preview dashboard only.';
+    submit.hidden=false; $('#cback').hidden=false;
+  }
+  resetPayment();
+  $('#cpay').addEventListener('click',resetPayment);
+  submit.onclick=async function(){
+    if(pending||needInfo()||!count())return;
+    var payload={name:$('#cname').value.trim(),phone:$('#cphone').value.replace(/\D/g,'').slice(-10),
+      note:$('#cnote').value.trim(),payment:'at_pickup',expectedPaise:total()*100,items:[]};
+    for(var id in cart){
+      var entry=cart[id],line={id:id,quantity:entry.qty};
+      if(id.startsWith('cake|')){
+        if(!entry.cake){feedback.textContent='Please remove and rebuild this older cake selection.';return}
+        if(payload.pickup&&payload.pickup!==entry.pickup){feedback.textContent='Use one pickup time per order. Place separate orders for different times.';return}
+        payload.pickup=entry.pickup;
+        if(!(Date.parse(payload.pickup)>Date.now())){feedback.textContent='Please rebuild your cake with a future pickup time.';return}
+        Object.assign(line,entry.cake);
+      }
+      payload.items.push(line);
+    }
+    pending=true; submit.disabled=true; $('#cback').disabled=true;
+    feedback.textContent='Checking your order…';
+    var snapshot=JSON.stringify(cart);
+    try{
+      var body=JSON.stringify(payload);
+      var digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body)))).join('-');
+      var storageKey=cartStorage+'-'+digest;
+      var key=sessionStorage.getItem(storageKey)||crypto.randomUUID();
+      sessionStorage.setItem(storageKey,key);
+      var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup'},body:body,signal:AbortSignal.timeout(20000)});
+      if(response.status===400||response.status===409){
+        feedback.textContent=(await response.json()).message||'Check your order details.';return;
+      }
+      if(!response.ok)throw Error();
+      var receipt=await response.json();
+      if(!receipt.id||receipt.status!=='confirmed')throw Error();
+      sessionStorage.removeItem(storageKey);
+      if(JSON.stringify(cart)===snapshot){
+        cart={};save();sync();$('#cnote').value='';
+      }
+      pending=false;openCart(true);$('#step1').hidden=true;$('#step2').hidden=false;
+      $('#ctot2').textContent=rs(receipt.totalPaise/100);
+      feedback.textContent=(livePickup?'Order #':'Test order #')+receipt.id.slice(0,6).toUpperCase()+' confirmed. Pay at pickup · No payment taken.';
+      submit.hidden=true; $('#cback').hidden=true; $('#cx2').focus();
+    }catch(e){feedback.textContent='Confirmation unavailable. Retry without changing your order to avoid a duplicate.'}
+    finally{pending=false;submit.disabled=false;$('#cback').disabled=false}
+  };
+}
+
 function sync(){
   var n=count();fab.hidden=n===0;fab.innerHTML='<span>\uD83D\uDED2 '+n+(n===1?" item":" items")+'</span><span>'+rs(total())+'</span>';
   var h="";for(var k in cart){var c=cart[k];h+='<div class="line"><div class="t"><b>'+esc(c.name)+'</b><small>'+rs(c.price)+' each'+(c.note?' \u00B7 '+esc(c.note):'')+'</small></div><div class="qty" style="display:flex"><button data-cart="-1" data-id="'+esc(k)+'" aria-label="Remove one">\u2212</button><span class="n" style="display:inline-block">'+c.qty+'</span><button data-cart="1" data-id="'+esc(k)+'" aria-label="Add one">+</button></div></div>'}
   $("#clist").innerHTML=h||'<p class="empty">Your cart is empty.</p>';$("#ctot").textContent=rs(total());$("#ctot2").textContent=rs(total());
-  var pm=($("input[name=pm]:checked")||{}).value||"Pay at the shop";$("#cwa").href="https://wa.me/"+SHOP.wa+"?text="+encodeURIComponent(orderText(pm));
+  if(!checkoutEnabled){var pm=($("input[name=pm]:checked")||{}).value||"Pay at the shop";$("#cwa").href="https://wa.me/"+SHOP.wa+"?text="+encodeURIComponent(orderText(pm));}
   $$(".row[data-id]").forEach(function(r){var c=cart[r.dataset.id];r.classList.toggle("in",!!c);var nn=$(".n",r);if(nn)nn.textContent=c?c.qty:0});
   if(n===0)openCart(false)}
 dr.addEventListener("click",function(e){var b=e.target.closest("[data-cart]");if(b){var c=cart[b.dataset.id];if(c)addItem(b.dataset.id,c,+b.dataset.cart)}});
@@ -224,17 +334,19 @@ var pb=$("#pickbtn");
 if(pb){var all2=[];MENU.forEach(function(g){if(g.id==="extras")return;g.items.forEach(function(it){all2.push({id:g.id+"|"+it[0],name:it[0],price:it[1],g:g.title})})});
   var out=$("#pickout"),cur=null,busy=false;
   function show(it,final){cur=it;out.innerHTML='<div class="muted">'+esc(it.g)+'</div><div class="nm">'+esc(it.name)+'</div><div class="pr">'+rs(it.price)+'</div>'+(final?'<div><button class="btn sm" data-add="1" data-id="'+esc(it.id)+'">Add to order</button></div>':'');if(final){out.classList.remove("pop");void out.offsetWidth;out.classList.add("pop")}}
+  if(!all2.length)pb.disabled=true;
   pb.addEventListener("click",function(){if(busy)return;busy=true;var n=0;var t=setInterval(function(){show(all2[Math.floor(Math.random()*all2.length)],false);if(++n>=12){clearInterval(t);show(all2[Math.floor(Math.random()*all2.length)],true);busy=false}},70)})}
 /* cakes page */
 var cb=$("#builder");
-if(cb){
+if(cb&&!CAKES.length){cb.replaceChildren(document.createTextNode("Cakes are currently unavailable."))}
+if(cb&&CAKES.length){
   var catSel=$("#b-cat"),flSel=$("#b-fl"),sizeBox=$("#b-size"),exBox=$("#b-ex");
   catSel.innerHTML=CAKES.map(function(c,i){return '<option value="'+i+'">'+esc(c.title)+'</option>'}).join("");
   exBox.innerHTML=EXTRAS.map(function(x,i){return '<label><input type="checkbox" value="'+i+'"> '+esc(x[0])+'</label>'}).join("");
   function cat(){return CAKES[+catSel.value]}
   function fillFl(){flSel.innerHTML=cat().items.map(function(it,i){return '<option value="'+i+'">'+esc(it[0])+'</option>'}).join("");fillSize()}
   function fillSize(){var it=cat().items[+flSel.value]||cat().items[0];var o=[];
-    if(cat().fixed)o.push(["0.25","250 gm"]);else{if(it[1])o.push(["0.5","\u00BD kg"]);o.push(["1","1 kg"],["1.5","1.5 kg"],["2","2 kg"],["custom","Custom"])}
+    if(cat().fixed)o.push(["0.25","250 gm"]);else{if(it[1])o.push(["0.5","\u00BD kg"]);if(it[2])o.push(["1","1 kg"],["1.5","1.5 kg"],["2","2 kg"],["custom","Custom"])}
     var prev=($("input[name=sz]:checked")||{}).value;if(prev&&!o.some(function(x){return x[0]===prev}))prev=null;sizeBox.innerHTML=o.map(function(x,i){return '<label><input type="radio" name="sz" value="'+x[0]+'" '+((prev?prev===x[0]:i===0)?"checked":"")+'> '+x[1]+'</label>'}).join("")+'<span id="b-kgwrap" hidden><input id="b-kg" type="number" min="0.5" step="0.5" value="3" aria-label="Custom weight in kg" style="width:90px"> kg</span>';
     if(!$("input[name=sz]:checked")&&o.length)$("input[name=sz]").checked=true;draw()}
   function kgv(){var v=($("input[name=sz]:checked")||{}).value;if(v==="custom"){var k=parseFloat(($("#b-kg")||{}).value);return k>0?k:0.5}return parseFloat(v)||1}
@@ -291,7 +403,13 @@ if(cb){
     }
     var it=cat().items[+flSel.value],szl=szLabel(),ex=extras().map(function(i){return EXTRAS[i][0]});
     var note=szl+(msgOf()?", message: \""+msgOf()+"\"":"")+(ex.length?", extras: "+ex.join(", "):"")+(noteOf()?", note for shop: \""+noteOf()+"\"":"")+", pick-up: "+$("#b-date").value+" at "+pickupTime;
-    var id="cake|"+it[0]+"|"+note;addItem(id,{name:it[0]+" cake",price:price(),note:note},1);openCart(true)});
+    var id="cake|"+cat().id+"|"+it[0]+"|"+note;
+    var parts=pickupTime.split(/[: ]/);
+    var hour=Number(parts[0])%12+(parts[2]==="PM"?12:0);
+    addItem(id,{name:it[0]+" cake",price:price(),note:note},1);
+    cart[id].pickup=$("#b-date").value+"T"+String(hour).padStart(2,"0")+":"+parts[1]+":00+05:30";
+    cart[id].cake={id:cat().id+"|"+it[0],grams:cat().fixed?250:Math.round(kgv()*1000),extras:ex,message:msgOf(),instructions:noteOf()};
+    save();openCart(true)});
   fillFl();
   $("#tables").innerHTML=CAKES.map(function(c){return '<div class="ptable"><h2>'+esc(c.title)+'</h2><table><thead><tr><th>Flavour</th>'+(c.fixed?'<th>250 gm</th>':'<th>½ kg</th><th>1 kg</th>')+'</tr></thead><tbody>'+c.items.map(function(it){return '<tr><td>'+esc(it[0])+'</td>'+(c.fixed?'<td>'+rs(it[1])+'</td>':'<td>'+(it[1]?rs(it[1]):"–")+'</td><td>'+(it[2]?rs(it[2]):"–")+'</td>')+'</tr>'}).join("")+'</tbody></table></div>'}).join("")+'<div class="ptable"><h2>Extra charges</h2><table><thead><tr><th>Design</th><th>½ kg</th><th>1 kg</th></tr></thead><tbody>'+EXTRAS.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+rs(x[1])+'</td><td>'+rs(x[2])+'</td></tr>'}).join("")+'</tbody></table></div>';
   // Keep each column independent so short price lists close up naturally.
@@ -308,7 +426,7 @@ if(cb){
     cards.slice(0,-1).forEach(function(card,index){
       var column=columns[index%count];
       column.appendChild(card);
-      if(CAKES[index].id==="icecake") column.appendChild(cards[cards.length-1]);
+      if(CAKES[index].id==="icecake"||index===CAKES.length-1&&!CAKES.some(function(c){return c.id==="icecake"})) column.appendChild(cards[cards.length-1]);
     });
     tables.replaceChildren(...columns);
   }

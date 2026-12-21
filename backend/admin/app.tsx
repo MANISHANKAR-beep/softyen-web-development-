@@ -1,0 +1,399 @@
+import "../../data.js"
+import {createAccount,staffDomain,team,url,dashboard,manageOrder,signInOwner,logout} from './live'
+import {useState,useEffect} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
+type Order={status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Row={created_at:string,receipt:Order}
+const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
+const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
+const cake=(o:Order)=>o.items.some(i=>i.grams)
+const initial=url?'':location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+function App(){
+ const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
+ const [token,login]=useState(initial),[error,fail]=useState('')
+ const [rows,set]=useState<Row[]>([]),[total,sum]=useState<number>()
+ const [term,search]=useState(''),[cakes,filter]=useState(false),[ready,show]=useState(false)
+ useEffect(()=>{
+  if(!token)return
+  let active=true
+  async function load(){
+   try{
+    if(url){
+     const data=await dashboard(token)
+     if(active){set(data.orders);sum(data.unpaid_paise);show(true)}
+     return
+    }
+    const [a,b]=await Promise.all(['orders','summary'].map(path=>fetch('/api/v1/'+path,{headers:{Authorization:'Bearer '+token}})))
+    if(!a.ok || (!b.ok && b.status!==403))throw Error()
+    const data=await a.json(),value=b.ok?(await b.json()).unpaid_paise:undefined
+    if(active){set(data);sum(value);show(true)}
+   }catch{if(active){show(false);login('');fail('Session unavailable. Please sign in again.')}}
+  }
+  load()
+  const timer=setInterval(load,refresh)
+  return ()=>{active=false;clearInterval(timer)}
+ },[token,refresh])
+ const [busy,wait]=useState(false)
+ const demo=document.querySelector('meta[name="demo"]')
+ async function signIn(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  const form=new FormData(e.currentTarget)
+  if(form.get('key')){login(String(form.get('key')));return}
+  wait(true);fail('')
+  try{
+   if(url){
+    const account=String(form.get('email')).trim().toLowerCase()
+    login(await signInOwner({email:account.includes('@')?account:account+staffDomain,password:form.get('password')}))
+    return
+   }
+   const response=await fetch('/api/v1/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.get('email'),password:form.get('password')})})
+   if(!response.ok)throw Error()
+   login((await response.json()).token)
+  }catch{fail('Unable to sign in. Check your email and password.')}
+  finally{wait(false)}
+ }
+ if(!ready)return <div className="auth"><form onSubmit={signIn}>
+ <img src="/logo.jpg" width="84" alt="Softyen"/><h1>Welcome back</h1>
+ {url&&<p>Sign in to the Softyen dashboard</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
+ <label>{url?'Email or username':'Email'}<input type={url?'text':'email'} autoCapitalize="none" name="email"  autoComplete="username" required/></label>
+ <Secret label="Password" current/>
+ {error&&<p role="alert">{error}</p>}
+ <button disabled={busy||!!token}>{busy||token?'Signing in…':'Sign in'}</button>
+ {demo&&<div className="choices">{['Owner','Staff'].map(role=><button type="button" key={role} onClick={e=>{
+  const form=e.currentTarget.form!
+  form.querySelector<HTMLInputElement>('[name=email]')!.value=role.toLowerCase()+'@demo.invalid'
+  form.querySelector<HTMLInputElement>('[name=password]')!.value='SampleOnly'
+  form.requestSubmit()
+ }}>{role} demo</button>)}</div>}
+ </form></div>
+ return <Desk token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
+}
+const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings']
+const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings]
+const day=(t:string|number)=>new Date(new Date(t).getTime()+19800000).toISOString().slice(0,10)
+const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
+const paid=(o:Order)=>o.paymentStatus==='paid'
+const method=(o:Order)=>o.payment==='at_pickup'?'Pay at pickup':o.payment?.toUpperCase()||'Unknown'
+const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
+const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
+const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
+function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
+ const [page,change]=useState(owner?0:1),[open,toggle]=useState(false)
+ const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
+ const [period,setPeriod]=useState(7)
+ const today=day(Date.now())
+ const [chosen,choose]=useState(today)
+ function go(i:number){notify("");change(i);toggle(false);search('');select('All');pick('');window.scrollTo(0,0)}
+ const [notice,notify]=useState('')
+ const [saving,lock]=useState(false)
+ const [sample,setSample]=useState<Record<string,Order>>({})
+ const historyRows=url?source:source.map(r=>({...r,receipt:sample[r.receipt.id]||r.receipt}))
+ const rows=historyRows.filter(r=>r.receipt.status!=='deleted'&&r.receipt.status!=='cancelled')
+ async function act(o:Order,operation:'cancel'|'delete'|'restore'){
+  const verb={cancel:'Cancel',delete:'Delete',restore:'Restore'}[operation]
+  const explanation={
+   cancel:'This stops the order and keeps it in Cancelled. Cancellation cannot be undone.',
+   delete:'This moves the order to Deleted. You can restore it later.',
+   restore:'This restores the order as '+o.beforeDelete+'.'
+  }[operation]
+  if(!owner||saving||!window.confirm(verb+' order '+code(o)+' ('+money(o.totalPaise)+')?\n\n'+explanation+' No refund or customer notification will be sent.'))return
+  lock(true)
+  try{
+   const updated:Order=url?await manageOrder(token,o.id,operation):{...o,status:operation==='restore'?o.beforeDelete:operation==='cancel'?'cancelled':'deleted',beforeDelete:operation==='delete'?o.status:undefined}
+   if(url)replace(updated)
+   else setSample(old=>({...old,[o.id]:updated}))
+   notify(code(o)+' is now '+updated.status+'.'+(url?'':' Demo changes reset on reload.'))
+  }catch{notify('Could not confirm the change. Check the order before trying again.')}
+  finally{lock(false)}
+ }
+ const now=rows.filter(r=>day(r.created_at)===today)
+ const bookings=rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!))
+ const next=bookings.filter(r=>Date.parse(r.receipt.pickup!)>=Date.now())
+ const archive=owner&&page===1&&(filter==='Cancelled'||filter==='Deleted')
+ const candidates=archive?historyRows.filter(r=>r.receipt.status===filter.toLowerCase()):rows
+ const filtered=candidates.filter(({receipt:o,created_at})=>
+ (!when||day(created_at)===when)&&(archive||filter==='All'||(filter==='Cakes'&&cake(o))||(filter==='Paid'&&paid(o))||(filter==='Unpaid'&&o.paymentStatus==='unpaid'))&&
+ [o.phone,owner?o.name:'',o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,'')))
+ const range=Array.from({length:period},(_,i)=>day(Date.now()-(period-i-1)*86400000))
+ const recent=rows.filter(r=>range.includes(day(r.created_at)))
+ const counts=range.map(d=>recent.filter(r=>day(r.created_at)===d).length)
+ const max=Math.max(4,...counts)
+ const products:Record<string,number>={}
+ const hours=Array(24).fill(0)
+ for(const r of recent){
+  hours[new Date(Date.parse(r.created_at)+19800000).getUTCHours()]++
+  for(const i of r.receipt.items)products[itemName(i)]=(products[itemName(i)]||0)+i.quantity
+ }
+ const peak=hours.indexOf(Math.max(...hours))
+ const chart=<section><div className="between"><h2>Order activity</h2><select aria-label="Chart period" value={period} onChange={e=>setPeriod(+e.target.value)}>{[7,14,30].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></div>
+ <p>{recent.length} orders · {amount(recent)} order value</p>
+ <div className="bars">{range.map((d,i)=><button key={d} onClick={()=>{go(1);pick(d)}} title={format(d)+' · '+counts[i]+' orders'} aria-label={format(d)+' '+counts[i]+' orders'}>
+ <svg viewBox="0 0 32 120" preserveAspectRatio="none"><rect x="1" width="30" y={117-110*counts[i]/max} height={counts[i]?3+110*counts[i]/max:0} rx="3" fill={d===today?'#763a28':'#ffba25'}/></svg>
+ <small>{period===7?format(d,{weekday:'short'}):i%Math.ceil(period/7)===0?d.slice(-2):' '}</small></button>)}</div></section>
+ const metrics=(list:Row[])=><div className="metrics">{[
+ {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
+ {label:'Payment due',value:amount(list.filter(r=>r.receipt.paymentStatus==='unpaid')),icon:Wallet},
+ {label:'Cake orders',value:list.filter(r=>cake(r.receipt)).length,icon:CakeSlice}
+ ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
+ const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
+ {list.map(({receipt:o,created_at})=><details key={o.id}><summary className="grid">
+ <b>{code(o)}</b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
+ <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
+ <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · {method(o)} · Ordered {date(created_at)} IST
+ {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}{owner&&page===1&&<div className="orderActions">
+ {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
+ {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
+ <button disabled={saving} onClick={()=>act(o,'delete')}>Delete order</button></>}
+ </div>}</aside></details>)}
+ {!list.length&&<div className="empty">No matching orders</div>}</div>
+ return <div className="shell">
+ {open&&<button className="shade" aria-label="Close menu" onClick={()=>toggle(false)}/>}
+ <nav className={open?'open':''}><div className="brand"><img width="55" src="/logo.jpg" alt=""/>Softyen</div>
+ <small>WORKSPACE</small>
+ {pages.map((p,i)=>{const Icon=icons[i];return (owner||i===1)&&<button className={page===i?'active':''} key={p} onClick={()=>go(i)}><Icon/>{p}</button>})}
+ <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
+ <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status">{url?'Live orders':'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
+ <div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>
+ {owner&&page===0&&<>
+ <h3>Today in Chennai</h3>{metrics(now)}
+ <div className="pair">{chart}<section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
+ {next.slice(0,3).map(({receipt:o})=><button className="booking" key={o.id} onClick={()=>{choose(day(o.pickup!));go(2)}}><CakeSlice/><div><b>{itemName(o.items.find(i=>i.grams)!)}</b><p>{date(o.pickup!)} · {code(o)}</p></div></button>)}
+ {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section></div>
+ <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
+ {(page===1||owner&&page===3)&&<>
+ {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Online payments and automatic collection verification are not connected yet.</p></>}
+ <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
+ <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
+ <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
+ <button className="link" onClick={()=>go(page)}>Reset</button></div>{notice&&page===1&&<p role="status">{notice}</p>}{table(filtered)}</section></>}
+ {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
+ {owner&&page===4&&<>{chart}<div className="pair"><section><h2>Top items · {period} days</h2>{Object.entries(products).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,n])=><div className="row" key={name}>{name}<b>{n} ordered</b></div>)}{!recent.length&&<p>No orders in this period.</p>}</section>
+ <section><h2>Busiest hour</h2><strong>{recent.length?String(peak).padStart(2,'0')+':00 IST':'—'}</strong><p>{recent.length?hours[peak]+' orders during this hour':'No orders yet'}</p><h2>Visitor conversion</h2><p>Waiting for visitor tracking and verified payments.</p></section></div></>}
+ {owner&&page===5&&<Catalogue token={token}/>}
+ {owner&&page===6&&url&&<Staff token={token}/>}
+ {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Order history only</b></div><p>Staff access is read-only. Use the connected dashboard to manage access.</p></section>}
+ {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
+ <footer>Softyen · Sowcarpet · Updates every {refresh/1000} seconds</footer></main></div>
+}
+function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){
+ const month=chosen.slice(0,7)
+ const start=new Date(month+'-01T00:00Z')
+ function shift(n:number){const d=new Date(start);d.setUTCMonth(d.getUTCMonth()+n);choose(day(d.getTime()))}
+ return <><div className="between"><h2>{format(chosen,{month:'long',year:'numeric'})}</h2><div className="controls"><button aria-label="Previous month" onClick={()=>shift(-1)}><ChevronLeft/></button><button onClick={()=>choose(day(Date.now()))}>Today</button><button aria-label="Next month" onClick={()=>shift(1)}><ChevronRight/></button></div></div>
+ <div className="calendar">{'Su Mo Tu We Th Fr Sa'.split(' ').map(d=><small key={d}>{d}</small>)}
+ {Array.from({length:start.getUTCDay()},(_,i)=><div key={i}/>)}
+ {Array.from({length:31},(_,i)=>{
+ const key=day(start.getTime()+i*86400000)
+ if(!key.startsWith(month))return null
+ const n=bookings.filter(r=>day(r.receipt.pickup!)===key).length
+ return <button key={key} aria-label={key+' · '+n+' pickups'} className={key===chosen?'selected':''} onClick={()=>choose(key)}>{i+1}{n>0&&<em>{n}</em>}</button>
+ })}</div></>
+}
+import {Catalog,Entry,seed,Snapshot} from '../menu'
+import {readMenu,publishMenu} from './live'
+const catalog=window as unknown as Catalog
+const groups=[...catalog.MENU,...catalog.CAKES]
+const groupOf=(id:string)=>groups.find(g=>g.id===id)!
+const sizeLabel=(n:number)=>n===1000?'1 kg':n?n+' g':''
+const keyOf=(p:Entry)=>[p.groupId,p.name.trim().toLowerCase(),p.size].join('|')
+const labelOf=(p:Entry)=>[groupOf(p.groupId).title+' · '+p.name,sizeLabel(p.size)].filter(Boolean).join(' ')
+const description=(p:Entry)=>money(p.price*100)+(p.available?'':' · unavailable')
+function Catalogue({token}:{token:string}){
+ const [q,set]=useState(''),[category,setCategory]=useState('all'),[sub,setSub]=useState('')
+ const [snap,load]=useState<Snapshot>(),[items,edit]=useState<Entry[]>([])
+ const [msg,feedback]=useState(''),[review,preview]=useState(false),[busy,wait]=useState(false)
+ const [form,open]=useState<{index:number,item:Entry}>()
+ const storage=url?'softyenMenuV2':'trialMenuV2'
+ const [stale,block]=useState(false)
+ useEffect(()=>{
+  let active=true
+  async function init(){
+   const data:Snapshot=url?await readMenu(token):JSON.parse(sessionStorage.getItem('samplePublished')||'{"revision":0}')
+   if(!active)return
+   const entries=data.entries??seed(catalog)
+   const draft=JSON.parse(localStorage.getItem(storage)||'null')
+   load({...data,entries})
+   if(draft?.revision===data.revision){edit(draft.entries);feedback('Saved draft loaded')}
+   else if(draft){edit(draft.entries);block(true)}
+   else if(url&&data.revision===0&&localStorage.getItem('softyenDraft')){
+    const old=JSON.parse(localStorage.getItem('softyenDraft')!)
+    edit(entries.map(p=>({...p,...old[labelOf(p)]})))
+    feedback('Previous local draft loaded. Review before publishing.')
+   }else edit(entries)
+  }
+  init().catch(()=>feedback('Menu unavailable. Reopen Menu to retry.'))
+  return ()=>{active=false}
+ },[token])
+ if(!snap)return <section>{msg||'Loading menu…'}</section>
+ const original=snap.entries!
+ const revision=snap.revision
+ const byKey=new Map(original.map(p=>[keyOf(p),p]))
+ const diff:string[]=[]
+ for(const item of items){
+  const old=byKey.get(keyOf(item))
+  if(!old||old.name!==item.name||old.price!==item.price||old.available!==item.available)
+   diff.push(labelOf(item)+' · '+(old?description(old)+' → ':'New · ')+description(item))
+  byKey.delete(keyOf(item))
+ }
+ byKey.forEach(p=>diff.push('Remove · '+labelOf(p)))
+ const visibleGroups=groups.filter(g=>category==='all'||(g.tab??'cakes')===category)
+ const results=items.filter(p=>visibleGroups.some(g=>g.id===p.groupId)&&(!sub||p.groupId===sub)&&q.trim().toLowerCase().split(/\s+/).every(t=>labelOf(p).toLowerCase().includes(t)))
+ const invalid=!items.length||items.some(p=>!Number.isInteger(p.price)||p.price<1||p.price>99999)
+ function update(list:Entry[]){edit(list);preview(false);feedback('Unsaved changes')}
+ function clear(){localStorage.removeItem(storage);if(url)localStorage.removeItem('softyenDraft')}
+ function save(){localStorage.setItem(storage,JSON.stringify({revision,entries:items}));feedback('Draft saved on this device')}
+ async function publish(){
+  if(invalid||busy||stale||!review||!diff.length)return
+  save();wait(true)
+  try{
+   const next=url?await publishMenu(token,revision,items):revision+1
+   if(!Number.isInteger(next))throw Error()
+   const data={entries:items,revision:next}
+   if(!url)sessionStorage.setItem('samplePublished',JSON.stringify(data))
+   load(data);clear();preview(false);feedback(url?'Published. Refresh the connected storefront to see the menu.':'Simulation saved in this tab only.')
+  }catch(e){if(e instanceof Error&&e.message==='conflict')block(true);feedback('Publication unconfirmed. Your draft is saved. Reopen Menu to check the latest version.')}
+  finally{wait(false)}
+ }
+ const title=url?'Publish to connected storefront':'Simulate publish'
+ return <section><div className="between"><h2>Menu editor</h2><small>Version {revision}</small></div>
+ <p>{url?'Publishes to the connected checkout preview only. The public Vercel site is unchanged.':'Sample menu · Changes stay in this browser tab.'}</p>
+ <fieldset disabled={busy}>
+ <div className="menuFilters">
+ <label><Search/><input type="search" aria-label="Search menu" placeholder="Find a product" value={q} onChange={e=>set(e.target.value)}/></label>
+ <select aria-label="Menu category" value={category} onChange={e=>{setCategory(e.target.value);setSub('')}}>{[...catalog.TABS,['cakes','Cakes']].map(([id,name])=><option key={id} value={id}>{id==='all'?'All categories':name}</option>)}</select>
+ <select aria-label="Subcategory" value={sub} onChange={e=>setSub(e.target.value)}><option value="">All subcategories</option>{visibleGroups.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>
+ </div>
+ <div className="between menuActions"><div className="controls">{results.length} items
+ <button className="link" onClick={()=>{set('');setCategory('all');setSub('')}}>Clear filters</button></div>
+ <button onClick={()=>{const g=groupOf(sub||visibleGroups[0].id);open({index:-1,item:{groupId:g.id,name:'',price:0,size:g.tab?0:g.fixed?250:1000,available:true}})}}>+ Add product</button></div>
+ <div className="menuTools"><button disabled={!diff.length||stale} className="primary" onClick={()=>preview(!review)}>Review changes ({diff.length})</button>
+ <button disabled={stale} onClick={save}>Save draft</button>
+ <button onClick={()=>{if(confirm('Discard this draft and reload published products?')){clear();location.reload()}}}>Discard draft</button></div>
+ {msg&&<p role="status">{msg}</p>}
+ {stale&&<p role="alert">Another version was published. Copy your edits before discarding this draft and reloading.</p>}
+ {review&&<aside><h2>Review all changes</h2>{diff.map((d,i)=><p key={i}>{d}</p>)}
+ {invalid?<p role="alert">Keep at least one product and use whole rupees from 1 to 99,999.</p>:<button className="primary" onClick={publish}>{busy?'Publishing…':title}</button>}</aside>}
+ {form&&<ProductEditor initial={form.item} adding={form.index===-1} close={()=>open(undefined)} apply={p=>{
+ if(items.some((v,i)=>i!==form.index&&keyOf(v)===keyOf(p)))return false
+ const list=items.slice()
+ if(form.index<0)list.unshift(p);else list[form.index]=p
+ update(list);open(undefined);set('');setSub(p.groupId);setCategory(groupOf(p.groupId).tab??'cakes');return true
+ }}/>}
+ {!results.length&&<div className="empty">No products match these filters.</div>}
+ {results.map(p=>{
+ const label=labelOf(p)
+ function patch(changes:Partial<Entry>){update(items.map(item=>item===p?{...p,...changes}:item))}
+ return <div className="row" key={keyOf(p)}>{label}<div className="controls product">₹<input type="number" min="1" max="99999" aria-label={label+' price'} value={p.price||''} onChange={e=>patch({price:Number(e.target.value)})}/>
+ <label><input type="checkbox" checked={p.available} onChange={e=>patch({available:e.target.checked})}/>Available</label>
+ <button onClick={()=>open({index:items.indexOf(p),item:p})}>Edit</button>
+ <button className="danger" onClick={()=>{if(confirm('Remove '+label+' from this draft?'))update(items.filter(v=>v!==p))}}>Remove</button></div></div>
+ })}
+ </fieldset></section>
+}
+function ProductEditor({initial,adding,apply,close}:{initial:Entry,adding:boolean,apply:(p:Entry)=>boolean,close:()=>void}){
+ const [item,change]=useState(initial),[error,fail]=useState('')
+ const group=groupOf(item.groupId)
+ useEffect(()=>{const el=document.querySelector('dialog')!;el.showModal();return ()=>el.close()},[])
+ return <dialog onCancel={close}><form onSubmit={e=>{e.preventDefault();const name=item.name.trim()
+ if(!name||/[|<>]/.test(name))return fail('Enter a product name without |, < or >.')
+ if(!apply({...item,name}))fail('This name and size already exist in the group.')
+ }}>
+ <h2>{adding?'Add product':'Edit product'}</h2>
+ <label>Product name<input autoFocus required maxLength={90} value={item.name} onChange={e=>change({...item,name:e.target.value})}/></label>
+ <label>Product group<select value={item.groupId} onChange={e=>{const g=groupOf(e.target.value);change({...item,groupId:g.id,size:g.tab?0:g.fixed?250:1000})}}>{groups.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label>
+ {!group.tab&&<label>Size<select value={item.size} onChange={e=>change({...item,size:Number(e.target.value)})}>{(group.fixed?[250]:[500,1000]).map(n=><option key={n} value={n}>{sizeLabel(n)}</option>)}</select></label>}
+ <label>Price in rupees<input required min="1" max="99999" type="number" value={item.price||''} onChange={e=>change({...item,price:Number(e.target.value)})}/></label>
+ {error&&<p role="alert">{error}</p>}
+ <button>Apply to draft</button><button type="button" onClick={close}>Cancel</button></form></dialog>
+}
+createRoot(document.getElementById('root')!).render(<App/>)
+
+function Secret({label,current=false,name='password',invalid=false}:{invalid?:boolean,label:string,current?:boolean,name?:string}){
+ const [visible,toggle]=useState(false)
+ return <div className="secret">
+ <label htmlFor={name}>{label}</label>
+ <div><input id={name} name={name} aria-invalid={invalid} aria-describedby={current?undefined:name+"-hint"} type={visible?'text':'password'} required autoComplete={current?'current-password':'new-password'}/>
+ <button type="button" aria-label={(visible?'Hide ':'Show ')+label.toLowerCase()} onClick={()=>toggle(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></div>
+ </div>
+}
+
+function Staff({token}:{token:string}){
+ const [members,setMembers]=useState<Awaited<ReturnType<typeof team>>>([])
+ const [role,setRole]=useState('staff')
+ const [busy,setBusy]=useState(true),[message,say]=useState(''), [attempt,reset]=useState(0)
+ const [issue,setIssue]=useState<{field:string,text:string}>()
+ function hint(field:string,help=''){
+  const error=issue?.field===field
+  return <p id={field+'-hint'} role={error?'alert':undefined}>{error?issue.text:help}</p>
+ }
+ async function create(e:React.FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  const form=e.currentTarget,data=new FormData(form)
+  const username=String(data.get('username')).trim().toLowerCase()
+  if(busy||!loaded)return
+  setIssue(undefined);say('')
+  function invalid(field:string,text:string){
+   setIssue({field,text})
+   form.querySelector<HTMLInputElement>('input[name="'+field+'"]')?.focus()
+  }
+  const password=String(data.get('password'))
+  if(username.includes('@'))return invalid('username','Choose a username such as softyen02. Email addresses cannot be used here.')
+  if(!/^[a-z][a-z0-9_-]{2,29}$/.test(username))return invalid('username','Start with a letter and use 3–30 letters, digits, underscores or hyphens.')
+  if(Array.from(password).length<8||Array.from(password).length>12||!/[\p{P}\p{S}]/u.test(password))
+   return invalid('password','Use 8–12 characters and include a special symbol such as !, @ or #.')
+  if(password!==data.get('repeat'))return invalid('repeat','Passwords do not match. Enter the same password twice.')
+  if(role==='owner'&&!confirm('Create '+username+' as an owner? This grants full dashboard access, including the ability to create other owners.'))return
+  setBusy(true);say('')
+  try{
+   const error=await createAccount(token,username,password,role)
+   if(error){say(error);return}
+   setRole("staff");form.reset();reset(n=>n+1)
+   const list=await team(token,'list','')
+   setMembers(list)
+   say('Created '+username+'. Share the username and password privately.')
+  }catch{say('Could not confirm the staff list. Refresh before retrying.')}
+  finally{setBusy(false)}
+ }
+ const [loaded,ready]=useState(false)
+ async function update(action:'list'|'remove',target='',label=''){
+  if(action==='remove'&&!confirm('Revoke dashboard access for '+label+'? The username will remain reserved.'))return
+  setBusy(true);say('')
+  try{
+   setMembers(await team(token,action,target));ready(true)
+   if(action==='remove')say('Access revoked.')
+  }catch{say('Could not confirm the staff list. Refresh to try again.')}
+  finally{setBusy(false)}
+ }
+ useEffect(()=>{void update('list')},[])
+ return <div className="team">
+ <section className="staff">
+ <h2>Create account</h2>
+ <div role="status">{message}</div>
+ <p>{role==='owner'?'Owners have full access, including creating other owners.':'Staff can read order history, phone numbers and payment details.'}</p>
+ <form key={attempt} onSubmit={create} noValidate onInput={e=>{
+  const field=(e.target as HTMLInputElement).name
+  if(field===issue?.field||(field==='password'&&issue?.field==='repeat'))setIssue(undefined)
+  say('')
+ }}>
+ <label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Read only</option><option value="owner">Owner · Full access</option></select></label>
+ <label>Username<input name="username" aria-invalid={issue?.field==='username'} aria-describedby="username-hint" placeholder="e.g. counter01" autoComplete="username" autoCapitalize="none" required/></label>
+ {hint('username','Use 3–30 characters. Start with a letter. No email addresses.')}
+ <Secret label="Password" invalid={issue?.field==='password'}/>
+ {hint('password','8–12 characters with at least one symbol such as !, @ or #.')}
+ <Secret label="Confirm password" name="repeat" invalid={issue?.field==='repeat'}/>
+ {hint('repeat')}
+ <button className="primary" disabled={busy||!loaded}>Create account</button>
+ </form></section>
+ <section className="directory">
+ <div className="between"><h2>Account logins{loaded?' ('+members.length+')':''}</h2>
+ <button className="link" disabled={busy} onClick={()=>update('list')}>Refresh</button></div>
+ <p>Sign in with the username or email shown below. Passwords stay private.</p>
+ {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
+ {members.map(m=>{
+ const name=m.email.endsWith(staffDomain)?m.email.split('@')[0]:m.email
+ return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Read only'}{m.self?' · You':''}</p></div>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
+ })}
+ </section></div>
+}
