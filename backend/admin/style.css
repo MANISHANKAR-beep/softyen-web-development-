@@ -42,3 +42,4 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 @media(max-width:1000px){.team{grid-template-columns:100%}.auth form{padding:24px}}
 .staff select{display:block;width:100%;margin-top:6px;padding:13px;font-size:16px}.directory .row>div{min-width:0}
 .staff p[role=alert]{color:#9b2518;font-weight:600}.staff input[aria-invalid=true]{border-color:#b43220}.staff p:empty{display:none}
+.staff p.overLimit{color:#9b2518;font-weight:600}

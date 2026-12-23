@@ -1,5 +1,5 @@
 import "../../data.js"
-import {createAccount,staffDomain,team,url,dashboard,manageOrder,signInOwner,logout} from './live'
+import {createAccount,team,url,dashboard,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
@@ -10,6 +10,17 @@ const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkat
 const cake=(o:Order)=>o.items.some(i=>i.grams)
 const initial=url?'':location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
+// Only offer credentials belonging to the person using this browser.
+function offerPasswordSave(id:string,password:string){
+ const CredentialType=(window as Window & {PasswordCredential?:new(data:{id:string,password:string})=>Credential}).PasswordCredential
+ if(!window.isSecureContext||window.top!==window||!CredentialType||!navigator.credentials?.store)return
+ try{
+  void navigator.credentials.store(new CredentialType({id,password})).catch(()=>{})
+ }catch{
+  // Browser policy or user preferences can disable credential storage.
+ }
+}
+
 function App(){
  const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
  const [token,login]=useState(initial),[error,fail]=useState('')
@@ -35,6 +46,17 @@ function App(){
   const timer=setInterval(load,refresh)
   return ()=>{active=false;clearInterval(timer)}
  },[token,refresh])
+ useEffect(()=>{
+  if(!url||!token)return
+  let last=Date.now()
+  function check(){if(Date.now()-last>=15*60*1000){show(false);login('');void logout(token)}}
+  function activity(){check();last=Date.now()}
+  const events=['pointerdown','keydown','scroll']
+  events.forEach(event=>window.addEventListener(event,activity))
+  document.addEventListener('visibilitychange',check)
+  const timer=setInterval(check,10000)
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check);events.forEach(event=>window.removeEventListener(event,activity))}
+ },[token])
  const [busy,wait]=useState(false)
  const demo=document.querySelector('meta[name="demo"]')
  async function signIn(e:React.FormEvent<HTMLFormElement>){
@@ -44,20 +66,23 @@ function App(){
   wait(true);fail('')
   try{
    if(url){
-    const account=String(form.get('email')).trim().toLowerCase()
-    login(await signInOwner({email:account.includes('@')?account:account+staffDomain,password:form.get('password')}))
+    const username=String(form.get('username')).trim().toUpperCase()
+    const password=String(form.get('password'))
+    const session=await signInAccount({username,password})
+    login(session)
+    offerPasswordSave(username,password)
     return
    }
    const response=await fetch('/api/v1/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.get('email'),password:form.get('password')})})
    if(!response.ok)throw Error()
    login((await response.json()).token)
-  }catch{fail('Unable to sign in. Check your email and password.')}
+  }catch{fail(url?'Check your username and password. After five attempts, wait 15 minutes.':'Check your email and password.')}
   finally{wait(false)}
  }
- if(!ready)return <div className="auth"><form onSubmit={signIn}>
+ if(!ready)return <div className="auth"><form id="dashboard-login" method="post" autoComplete="on" onSubmit={signIn}>
  <img src="/logo.jpg" width="84" alt="Softyen"/><h1>Welcome back</h1>
  {url&&<p>Sign in to the Softyen dashboard</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
- <label>{url?'Email or username':'Email'}<input type={url?'text':'email'} autoCapitalize="none" name="email"  autoComplete="username" required/></label>
+ <label>{url?'Username':'Email'}<input type={url?'text':'email'} autoCapitalize="none" name={url?"username":"email"} placeholder={url?"SY-STAFF-01":undefined} autoComplete="username" required/></label>
  <Secret label="Password" current/>
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||!!token}>{busy||token?'Signing in…':'Sign in'}</button>
@@ -310,18 +335,33 @@ function ProductEditor({initial,adding,apply,close}:{initial:Entry,adding:boolea
 }
 createRoot(document.getElementById('root')!).render(<App/>)
 
+function passwordFeedback(value:string){
+ const length=Array.from(value).length
+ const missing=!/[\p{P}\p{S}]/u.test(value)
+ const reason=length>12?'Maximum 12 characters.':length<8?'Minimum 8 characters.':missing?'Include a symbol such as !, @ or #.':''
+ return {length,reason,text:length+' / 12 · '+(reason||'Password meets the requirements.')}
+}
+
 function Secret({label,current=false,name='password',invalid=false}:{invalid?:boolean,label:string,current?:boolean,name?:string}){
  const [visible,toggle]=useState(false)
+ const [feedback,update]=useState<ReturnType<typeof passwordFeedback>>()
+ const check=!current&&name==='password'
  return <div className="secret">
  <label htmlFor={name}>{label}</label>
- <div><input id={name} name={name} aria-invalid={invalid} aria-describedby={current?undefined:name+"-hint"} type={visible?'text':'password'} required autoComplete={current?'current-password':'new-password'}/>
+ <div><input id={name} name={name} onInput={check?e=>update(passwordFeedback(e.currentTarget.value)):undefined} aria-invalid={invalid||(feedback?.length??0)>12} aria-describedby={current?undefined:name+"-hint"} type={visible?'text':'password'} required autoComplete={current?'current-password':'new-password'}/>
  <button type="button" aria-label={(visible?'Hide ':'Show ')+label.toLowerCase()} onClick={()=>toggle(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></div>
+ {check&&!invalid&&<p id="password-hint" aria-live="polite" className={feedback&&feedback.length>12?'overLimit':''}>{feedback?.length?feedback.text:'8–12 characters with at least one symbol such as !, @ or #.'}</p>}
  </div>
 }
 
 function Staff({token}:{token:string}){
  const [members,setMembers]=useState<Awaited<ReturnType<typeof team>>>([])
  const [role,setRole]=useState('staff')
+ const [target,selectTarget]=useState<{id:string,username:string,role:string,self:boolean}>()
+ function switchMode(member?:{id:string,username:string,role:string,self:boolean}){
+  selectTarget(member);setRole('staff');reset(n=>n+1);setIssue(undefined);say('')
+  document.querySelector('.staff')?.scrollIntoView({block:'center'})
+ }
  const [busy,setBusy]=useState(true),[message,say]=useState(''), [attempt,reset]=useState(0)
  const [issue,setIssue]=useState<{field:string,text:string}>()
  function hint(field:string,help=''){
@@ -331,7 +371,6 @@ function Staff({token}:{token:string}){
  async function create(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault()
   const form=e.currentTarget,data=new FormData(form)
-  const username=String(data.get('username')).trim().toLowerCase()
   if(busy||!loaded)return
   setIssue(undefined);say('')
   function invalid(field:string,text:string){
@@ -339,21 +378,23 @@ function Staff({token}:{token:string}){
    form.querySelector<HTMLInputElement>('input[name="'+field+'"]')?.focus()
   }
   const password=String(data.get('password'))
-  if(username.includes('@'))return invalid('username','Choose a username such as softyen02. Email addresses cannot be used here.')
-  if(!/^[a-z][a-z0-9_-]{2,29}$/.test(username))return invalid('username','Start with a letter and use 3–30 letters, digits, underscores or hyphens.')
-  if(Array.from(password).length<8||Array.from(password).length>12||!/[\p{P}\p{S}]/u.test(password))
-   return invalid('password','Use 8–12 characters and include a special symbol such as !, @ or #.')
+  const feedback=passwordFeedback(password)
+  if(feedback.reason)return invalid('password',feedback.text)
   if(password!==data.get('repeat'))return invalid('repeat','Passwords do not match. Enter the same password twice.')
-  if(role==='owner'&&!confirm('Create '+username+' as an owner? This grants full dashboard access, including the ability to create other owners.'))return
+  if(!data.get('ownerPassword'))return invalid('ownerPassword','Enter your current owner password.')
+  if(target?.role==='owner'&&!target.self&&!confirm('Reset the password for fellow owner '+target.username+'? Their old password will stop working.'))return
+  if(role==='owner'&&!confirm('Create a new owner? This grants full dashboard access, including the ability to create other owners.'))return
   setBusy(true);say('')
   try{
-   const error=await createAccount(token,username,password,role)
-   if(error){say(error);return}
+   const id=await createAccount(token,String(data.get('ownerPassword')),password,role,target?.id)
+   if(target?.self)offerPasswordSave(target.username,password)
+   selectTarget(undefined)
    setRole("staff");form.reset();reset(n=>n+1)
    const list=await team(token,'list','')
    setMembers(list)
-   say('Created '+username+'. Share the username and password privately.')
-  }catch{say('Could not confirm the staff list. Refresh before retrying.')}
+   const account=list.find(m=>m.id===id)
+   say(target?'Password updated for '+target.username:account?'Created '+account.username+'. Share the login privately.':'Check the account list before retrying.')
+  }catch(err){say(err instanceof Error?err.message:'Refresh the account list before retrying.')}
   finally{setBusy(false)}
  }
  const [loaded,ready]=useState(false)
@@ -369,31 +410,34 @@ function Staff({token}:{token:string}){
  useEffect(()=>{void update('list')},[])
  return <div className="team">
  <section className="staff">
- <h2>Create account</h2>
+ <h2>{target?'Reset password for '+target.username:'Create account'}</h2>
  <div role="status">{message}</div>
- <p>{role==='owner'?'Owners have full access, including creating other owners.':'Staff can read order history, phone numbers and payment details.'}</p>
- <form key={attempt} onSubmit={create} noValidate onInput={e=>{
+ <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can read order history, phone numbers and payment details.'}</p>
+ <form key={attempt} method="post" autoComplete={target?.self?'on':'off'} onSubmit={create} noValidate onInput={e=>{
   const field=(e.target as HTMLInputElement).name
   if(field===issue?.field||(field==='password'&&issue?.field==='repeat'))setIssue(undefined)
   say('')
  }}>
- <label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Read only</option><option value="owner">Owner · Full access</option></select></label>
- <label>Username<input name="username" aria-invalid={issue?.field==='username'} aria-describedby="username-hint" placeholder="e.g. counter01" autoComplete="username" autoCapitalize="none" required/></label>
- {hint('username','Use 3–30 characters. Start with a letter. No email addresses.')}
- <Secret label="Password" invalid={issue?.field==='password'}/>
- {hint('password','8–12 characters with at least one symbol such as !, @ or #.')}
+ {target?.self&&<input type="hidden" name="username" autoComplete="username" value={target.username}/>}
+ {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Read only</option><option value="owner">Owner · Full access</option></select></label>}
+ {!target&&<p>Username assigned automatically · SY-{role.toUpperCase()}-…</p>}
+ <Secret label={target?'New password':'Password'} invalid={issue?.field==='password'}/>
+ {issue?.field==='password'&&hint('password')}
  <Secret label="Confirm password" name="repeat" invalid={issue?.field==='repeat'}/>
  {hint('repeat')}
- <button className="primary" disabled={busy||!loaded}>Create account</button>
+ <Secret label="Your current owner password" current name="ownerPassword" invalid={issue?.field==='ownerPassword'}/>
+ {hint('ownerPassword')}
+ {target&&<button type="button" disabled={busy} onClick={()=>switchMode()}>Cancel reset</button>}
+ <button className="primary" disabled={busy||!loaded}>{target?'Reset password':'Create account'}</button>
  </form></section>
  <section className="directory">
  <div className="between"><h2>Account logins{loaded?' ('+members.length+')':''}</h2>
  <button className="link" disabled={busy} onClick={()=>update('list')}>Refresh</button></div>
- <p>Sign in with the username or email shown below. Passwords stay private.</p>
+ <p>Sign in with the username shown below. Passwords stay private.</p>
  {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
  {members.map(m=>{
- const name=m.email.endsWith(staffDomain)?m.email.split('@')[0]:m.email
- return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Read only'}{m.self?' · You':''}</p></div>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
+ const name=m.username
+ return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Read only'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
  </section></div>
 }
