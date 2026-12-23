@@ -1,0 +1,32 @@
+const fs = require('node:fs')
+const path = require('node:path')
+process.chdir(path.resolve(__dirname, '..'))
+const out = 'dist/admin'
+fs.rmSync('dist', {recursive: true, force: true})
+fs.mkdirSync(out, {recursive: true})
+for (const name of [
+  'index.html', 'menu.html', 'cakes.html', 'galleria.html', 'about.html', 'contact.html',
+  'style.css', 'app.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor',
+  'logo.jpg', 'burger.jpg', 'pizza.jpg', 'sundae.jpg', 'shake-illustration.svg',
+  'cake1.jpg', 'cake2.jpg', 'cake3.jpg', 'cake4.jpg', 'cake5.jpg'
+]) fs.cpSync(name, 'dist/' + name, {recursive: true})
+
+const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, '')
+const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim()
+let html = fs.readFileSync('backend/admin/index.html', 'utf8')
+  .replace('"/style.css"', '"/admin/style.css"').replace('"/app.js"', '"/admin/app.js"')
+fs.copyFileSync('backend/admin/style.css', out + '/style.css')
+if (!url || !key) {
+  console.warn('Dashboard configuration pending')
+  html = html.replace(/<div id="root">.*<\/script>/,
+    '<main class="auth"><section><h1>Softyen</h1><p>Dashboard setup is in progress. Please check back soon.</p></section></main>')
+} else {
+  if (url !== 'https://pyusurrakelvdxvzxqye.supabase.co' || !/^sb_publishable_[\w-]+$/.test(key))
+    throw Error('Invalid public dashboard configuration')
+  require('esbuild').buildSync({
+    entryPoints: ['backend/admin/app.tsx'], bundle: true, minify: true,
+    outfile: out + '/app.js',
+    define: {'process.env.SOFTYEN_URL': JSON.stringify(url), 'process.env.SOFTYEN_KEY': JSON.stringify(key)}
+  })
+}
+fs.writeFileSync(out + '/index.html', html)
