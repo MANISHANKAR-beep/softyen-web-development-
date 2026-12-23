@@ -15,6 +15,7 @@ const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, '')
 const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim()
 let html = fs.readFileSync('backend/admin/index.html', 'utf8')
   .replace('"/style.css"', '"/admin/style.css"').replace('"/app.js"', '"/admin/app.js"')
+fs.copyFileSync('backend/admin/alerts-sw.js', out + '/alerts-sw.js')
 fs.copyFileSync('backend/admin/style.css', out + '/style.css')
 if (!url || !key) {
   console.warn('Dashboard configuration pending')
@@ -31,6 +32,7 @@ if (!url || !key) {
 }
 fs.writeFileSync(out + '/index.html', html)
 if(url && key){
+  fs.appendFileSync('dist/style.css', '\n' + fs.readFileSync('receipt.css','utf8'))
   require('esbuild').buildSync({
     entryPoints:['backend/storefront.js'],bundle:true,minify:true,outfile:'dist/storefront.js',
     define:{'process.env.SOFTYEN_URL':JSON.stringify(url),'process.env.SOFTYEN_KEY':JSON.stringify(key)}

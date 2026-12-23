@@ -148,7 +148,16 @@ if(checkoutEnabled){
       if(JSON.stringify(cart)===snapshot){
         cart={};save();sync();$('#cnote').value='';
       }
-      pending=false;openCart(true);$('#step1').hidden=true;$('#step2').hidden=false;
+      pending=false;
+      // Keep a plain confirmation if the animated dialog isn't supported.
+      if(livePickup && checkoutEnabled.dataset.key){
+        try{
+          if(require('./receipt.js').showReceipt(receipt,payload,JSON.parse(snapshot))){
+            openCart(false);return;
+          }
+        }catch(error){console.warn('Using the standard order confirmation.')}
+      }
+      openCart(true);$('#step1').hidden=true;$('#step2').hidden=false;
       $('#ctot2').textContent=rs(receipt.totalPaise/100);
       feedback.textContent=(livePickup?'Order #':'Test order #')+receipt.id.slice(0,6).toUpperCase()+' confirmed. Pay at pickup · No payment taken.';
       submit.hidden=true; $('#cback').hidden=true; $('#cx2').focus();
