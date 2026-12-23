@@ -3,6 +3,7 @@ backend/node_modules/
 backend/dist/
 backend/*.sql
 backend/*.ts
+!backend/storefront.js
 !backend/menu.ts
 backend/*.cjs
 !backend/build-site.cjs

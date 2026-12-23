@@ -30,3 +30,16 @@ if (!url || !key) {
   })
 }
 fs.writeFileSync(out + '/index.html', html)
+if(url && key){
+  require('esbuild').buildSync({
+    entryPoints:['backend/storefront.js'],bundle:true,minify:true,outfile:'dist/storefront.js',
+    define:{'process.env.SOFTYEN_URL':JSON.stringify(url),'process.env.SOFTYEN_KEY':JSON.stringify(key)}
+  })
+  for(const name of fs.readdirSync('dist').filter(name=>name.endsWith('.html'))){
+    const file='dist/'+name
+    fs.writeFileSync(file,fs.readFileSync(file,'utf8')
+      .replace('<head>','<head><meta name="pickup-api" content="'+url+'/functions/v1/pickup" data-key="'+key+'">')
+      .replace('src="app.js"','src="storefront.js"')
+      .replace('Your order goes straight to WhatsApp.','Place your order online and pay at pickup.'))
+  }
+}

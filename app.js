@@ -14,7 +14,7 @@ var nb=$("#navbtn"),nav=$("#nav");if(nb)nb.addEventListener("click",function(){n
 /* item lookup */
 var ITEMS={};MENU.forEach(function(g){g.items.forEach(function(it){ITEMS[g.id+"|"+it[0]]={name:it[0],price:it[1],note:it[2]||"",group:g.title}})});
 /* cart */
-var livePickup=!!document.querySelector('meta[name="pickup-api"][content="/pickup/orders"]');
+var livePickup=!!document.querySelector('meta[name="pickup-api"][content="/pickup/orders"],meta[name="pickup-api"][data-key]');
 if(livePickup){
   // Homepage promotions must agree with the orderable products.
   $$('button[data-add][data-id]').forEach(function(button){
@@ -137,7 +137,7 @@ if(checkoutEnabled){
       var storageKey=cartStorage+'-'+digest;
       var key=sessionStorage.getItem(storageKey)||crypto.randomUUID();
       sessionStorage.setItem(storageKey,key);
-      var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup'},body:body,signal:AbortSignal.timeout(20000)});
+      var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{...(checkoutEnabled.dataset.key?{apikey:checkoutEnabled.dataset.key}:{}),'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup'},body:body,signal:AbortSignal.timeout(20000)});
       if(response.status===400||response.status===409){
         feedback.textContent=(await response.json()).message||'Check your order details.';return;
       }
