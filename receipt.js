@@ -87,6 +87,8 @@ export function showReceipt(receipt, order, cart) {
     row.insertCell().textContent = money(lineTotal)
     units += item.quantity
   }
+  const method = {cash:'Cash', upi:'UPI', card:'Card'}[order.pickupMethod]
+  if (method) find('.sy-payment b').textContent = method + ' · Pay at pickup'
   find('.sy-count').textContent = units + (units === 1 ? ' item' : ' items')
   find('.sy-amount b').textContent = money(receipt.totalPaise)
 

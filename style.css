@@ -482,3 +482,10 @@ input.invalid{border-color:var(--cherry)}
 
 /* Keep the menu prompt on the rim while the cones move independently. */
 @media(min-width:941px){.swirl-seal{width:min(100%,504px);margin-top:-38px}}
+
+.pickup-options{margin:0;padding:0;border:0;min-width:0}
+.pickup-options legend{font:1.35rem var(--display);margin-bottom:12px}
+.pickup-options .payopt{cursor:pointer;justify-content:flex-start;gap:14px}
+.pickup-options input[type=radio]{width:19px;height:19px;flex:none;margin:0;accent-color:#733420}
+.pickup-options .payopt:has(:checked){border-color:var(--brand);background:var(--soft)}
+.pickup-options small{font-size:.87rem}

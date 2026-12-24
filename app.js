@@ -81,7 +81,7 @@ var fab=document.createElement("button");fab.className="cartfab";fab.hidden=true
 var veil=document.createElement("div");veil.className="veil";veil.hidden=true;document.body.appendChild(veil);
 var dr=document.createElement("aside");dr.className="drawer";dr.setAttribute("aria-label","Your order");dr.setAttribute("aria-hidden","true");
 dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button class="iconbtn" id="cx" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list" id="clist"></div><div class="tot"><span>Total</span><span id="ctot"></span></div><input id="cname" placeholder="Your name *" aria-label="Your name (required)" aria-required="true" aria-describedby="cnerr" autocomplete="name" maxlength="60"><div id="cnerr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><input id="cphone" type="tel" inputmode="tel" placeholder="Phone number *" aria-label="Phone number (required)" aria-required="true" aria-describedby="cperr" autocomplete="tel" maxlength="16"><div id="cperr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><textarea id="cnote" rows="3" placeholder="Write a note" aria-label="Write a note"></textarea><div class="acts" style="margin-top:.8rem"><button class="btn ghost" id="cclear" type="button">Clear</button><button class="btn" id="cadd" type="button">Add to cart</button><button class="btn" id="cpay" type="button">Continue to payment</button></div></div>'+
-'<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><label class="payopt"><input type="radio" name="pm" value="Pay at the shop" checked><span>Pay at the shop<small>Pay when you pick up</small></span></label><label class="payopt off"><input type="radio" name="pm" value="Online" disabled><span>Pay online (UPI or card)<small>Coming soon</small></span></label><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
+'<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><fieldset class="pickup-options"><legend>Pay at pickup</legend><label class="payopt"><input type="radio" name="pm" value="cash" checked><span>Cash<small>Pay at the counter</small></span></label><label class="payopt"><input type="radio" name="pm" value="upi"><span>UPI<small>Scan the QR code at the shop</small></span></label><label class="payopt"><input type="radio" name="pm" value="card"><span>Card<small>Tap or insert your credit or debit card</small></span></label></fieldset><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
 document.body.appendChild(dr);
 function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
 function openCart(o){if(pending&&count())return;dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){step(1);$("#cx").focus()}}
@@ -108,7 +108,7 @@ if(checkoutEnabled){
   feedback.setAttribute('role','status');
   var pending=false;
   function resetPayment(){
-    feedback.textContent=livePickup?'This places a real takeaway order. Pay at pickup.':'Pay at pickup. This test order will appear in the preview dashboard only.';
+    feedback.textContent=livePickup?'Pay when you collect your order. You can switch methods at the counter.':'Pay at pickup. This test order will appear in the preview dashboard only.';
     submit.hidden=false; $('#cback').hidden=false;
   }
   resetPayment();
@@ -116,7 +116,7 @@ if(checkoutEnabled){
   submit.onclick=async function(){
     if(pending||needInfo()||!count())return;
     var payload={name:$('#cname').value.trim(),phone:$('#cphone').value.replace(/\D/g,'').slice(-10),
-      note:$('#cnote').value.trim(),payment:'at_pickup',expectedPaise:total()*100,items:[]};
+      note:$('#cnote').value.trim(),payment:'at_pickup',pickupMethod:$('input[name=pm]:checked').value,expectedPaise:total()*100,items:[]};
     for(var id in cart){
       var entry=cart[id],line={id:id,quantity:entry.qty};
       if(id.startsWith('cake|')){
@@ -128,7 +128,7 @@ if(checkoutEnabled){
       }
       payload.items.push(line);
     }
-    pending=true; submit.disabled=true; $('#cback').disabled=true;
+    pending=true; $('.pickup-options').disabled=true; submit.disabled=true; $('#cback').disabled=true;
     feedback.textContent='Checking your order…';
     var snapshot=JSON.stringify(cart);
     try{
@@ -162,7 +162,7 @@ if(checkoutEnabled){
       feedback.textContent=(livePickup?'Order #':'Test order #')+receipt.id.slice(0,6).toUpperCase()+' confirmed. Pay at pickup · No payment taken.';
       submit.hidden=true; $('#cback').hidden=true; $('#cx2').focus();
     }catch(e){feedback.textContent='Confirmation unavailable. Retry without changing your order to avoid a duplicate.'}
-    finally{pending=false;submit.disabled=false;$('#cback').disabled=false}
+    finally{pending=false;$('.pickup-options').disabled=false;submit.disabled=false;$('#cback').disabled=false}
   };
 }
 

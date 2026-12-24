@@ -76,3 +76,7 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
   @keyframes order-enter {from {transform:translateY(-12px);opacity:0}}
   @keyframes order-ring {25%,75%{transform:rotate(-16deg)}50%{transform:rotate(16deg)}}
 }
+.collection{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:15px;padding:14px 0;border-top:1px dashed #dacbb5}
+.collection button{min-height:42px;padding:9px 16px}
+.payMethod{font-size:13px;display:inline-block;margin-top:5px}
+@media(max-width:800px){.collection label{flex-wrap:wrap}.grid:not(.labels) .payMethod{display:block}}

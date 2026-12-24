@@ -45,3 +45,7 @@ export async function createAccount(token:string,ownerPassword:string,password:s
 
  throw Error((await response.json()).message||'Could not confirm the change.')
 }
+
+export async function collectPayment(token:string,order_id:string,method:string){
+ return (await post('/rest/v1/rpc/collect_softyen_payment',{order_id,method},token)).json()
+}

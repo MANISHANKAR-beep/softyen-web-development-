@@ -1,10 +1,10 @@
 import "../../data.js"
 import {OrderAlerts, AlertPreference} from './alerts'
-import {createAccount,team,url,dashboard,manageOrder,signInAccount,logout} from './live'
+import {createAccount,team,url,dashboard,collectPayment,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
-type Order={status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Order={pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
 type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -106,7 +106,8 @@ const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,U
 const day=(t:string|number)=>new Date(new Date(t).getTime()+19800000).toISOString().slice(0,10)
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
-const method=(o:Order)=>o.payment==='at_pickup'?'Pay at pickup':o.payment?.toUpperCase()||'Unknown'
+const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
+const method=(o:Order)=>methods[o.payment||'']||methods[o.pickupMethod||'']||'Pay at pickup'
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
@@ -150,6 +151,17 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
   }catch{notify('Could not confirm the change. Check the order before trying again.')}
   finally{lock(false)}
  }
+ async function collect(o:Order,value:string){
+  if(!owner||saving||!methods[value]||!confirm('Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
+  lock(true)
+  try{
+   const updated=url?await collectPayment(token,o.id,value):{...o,payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
+   if(url)replace(updated)
+   else setSample(old=>({...old,[o.id]:updated}))
+   notify(code(o)+' paid by '+methods[value]+'.')
+  }catch{notify('Could not confirm payment. Refresh and check the order.')}
+  finally{lock(false)}
+ }
  const now=rows.filter(r=>day(r.created_at)===today)
  const bookings=rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!))
  const next=bookings.filter(r=>Date.parse(r.receipt.pickup!)>=Date.now())
@@ -182,9 +194,20 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
  {list.map(({receipt:o,created_at})=><details key={o.id} id={'order-'+o.id}><summary className="grid">
  <b>{code(o)}</b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
- <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
+ <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{method(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · {method(o)} · Ordered {date(created_at)} IST
- {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}{owner&&page===1&&<div className="orderActions">
+ {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
+ {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
+ {owner&&o.status==='confirmed'&&o.paymentStatus==='unpaid'&&
+ <div className="collection">
+ <label>Collected by<select aria-label={'Payment method '+code(o)} defaultValue={o.pickupMethod||o.payment||''} disabled={saving}>
+ {!o.pickupMethod&&!methods[o.payment||'']&&<option value={o.payment||''} disabled>Choose method</option>}
+ {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+ <button className="primary" disabled={saving} onClick={e=>{
+ const value=e.currentTarget.parentElement!.querySelector('select')!.value
+ if(!methods[value])notify('Choose the method used at pickup.')
+ else void collect(o,value)
+ }}>Mark as paid</button></div>}{owner&&page===1&&<div className="orderActions">
  {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
  {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
  <button disabled={saving} onClick={()=>act(o,'delete')}>Delete order</button></>}
@@ -199,6 +222,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
  <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status">{url?'Live orders':'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
  <div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>
+ {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
  <div className="pair">{chart}<section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
@@ -206,11 +230,11 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section></div>
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
  {(page===1||owner&&page===3)&&<>
- {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Online payments and automatic collection verification are not connected yet.</p></>}
+ {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Open an order and mark it paid only after collecting payment at the counter.</p></>}
  <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
  <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
  <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
- <button className="link" onClick={()=>go(page)}>Reset</button></div>{notice&&page===1&&<p role="status">{notice}</p>}{table(filtered)}</section></>}
+ <button className="link" onClick={()=>go(page)}>Reset</button></div>{table(filtered)}</section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<>{chart}<div className="pair"><section><h2>Top items · {period} days</h2>{Object.entries(products).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,n])=><div className="row" key={name}>{name}<b>{n} ordered</b></div>)}{!recent.length&&<p>No orders in this period.</p>}</section>
  <section><h2>Busiest hour</h2><strong>{recent.length?String(peak).padStart(2,'0')+':00 IST':'—'}</strong><p>{recent.length?hours[peak]+' orders during this hour':'No orders yet'}</p><h2>Visitor conversion</h2><p>Waiting for visitor tracking and verified payments.</p></section></div></>}

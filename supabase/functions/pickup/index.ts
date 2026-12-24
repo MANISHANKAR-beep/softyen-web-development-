@@ -24,6 +24,7 @@ Deno.serve(async req=>{
    const {revision,entries}=await rpc('softyen_menu',{})
    const menu={...site,...renderCatalog(site,entries??seed(site))}
    const payload=buildReceipt(data,menu)
+   if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod})
    saved=await rpc('edge_pickup',{...args,revision,payload})
   }
   const {id,status,totalPaise}=saved

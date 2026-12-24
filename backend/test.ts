@@ -22,7 +22,7 @@ test('takeaway API',async t=>{
   assert.equal((await post({...body,name:'Test',phone:'9000000001'},key)).status,409)
  })
  await t.test('reject tampering and online payments',async()=>{
-  for(const patch of [{totalPaise:1},{payment:'card'},{paymentStatus:'paid'},{items:[]}]){
+  for(const patch of [{pickupMethod:'online'},{totalPaise:1},{payment:'card'},{paymentStatus:'paid'},{items:[]}]){
    assert.equal((await post({...body,...patch})).status,400)
   }
  })
@@ -37,6 +37,13 @@ test('takeaway API',async t=>{
   assert.equal((await (await get('orders',staff)).json()).length,2)
   assert.equal((await get('summary',staff)).status,403)
   assert.deepEqual(await (await get('summary',owner)).json(),{orders:2,unpaid_paise:78000})
+ })
+ await t.test('counter methods start unpaid',async()=>{
+  for(const pickupMethod of ['cash','upi','card']){
+   const order=await (await post({...body,pickupMethod})).json()
+   assert.equal(order.paymentStatus,'unpaid')
+   assert.equal(order.pickupMethod,pickupMethod)
+  }
  })
 })
 

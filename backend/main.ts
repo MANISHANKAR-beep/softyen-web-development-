@@ -23,7 +23,7 @@ const line = z.strictObject({
 const checkout = z.strictObject({
   name:z.string().trim().min(1).max(60),note:z.string().trim().max(500).optional(),expectedPaise:z.int().positive().optional(),
   phone:z.string().regex(/^[6-9]\d{9}$/),
-  payment:z.literal('at_pickup'),
+  payment:z.literal('at_pickup'), pickupMethod:z.enum(['cash','upi','card']).optional(),
   pickup:z.iso.datetime({offset:true}).optional(),
   items:z.array(line).min(1).max(50)
 })
