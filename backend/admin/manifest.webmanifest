@@ -1,1 +1,1 @@
-{"name":"Softyen Order Desk","short_name":"Softyen","start_url":"/admin/","scope":"/admin/","display":"standalone","theme_color":"#582b1c","background_color":"#faf7f2","icons":[{"src":"/admin/icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Softyen Order Desk","short_name":"Softyen","start_url":"/admin/","scope":"/admin","display":"standalone","theme_color":"#582b1c","background_color":"#faf7f2","icons":[{"src":"/admin/icon.png","sizes":"512x512","type":"image/png"}]}

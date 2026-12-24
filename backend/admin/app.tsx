@@ -1,5 +1,5 @@
 import "../../data.js"
-import {OrderAlerts, AlertPreference} from './alerts'
+import {refreshWorker, AlertPreference} from './alerts'
 import {createAccount,team,url,dashboard,collectPayment,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -9,6 +9,7 @@ type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
 const cake=(o:Order)=>o.items.some(i=>i.grams)
+const openedFromOrder=url && location.hash==='#orders'
 const initial=url?'':location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
 // Only offer credentials belonging to the person using this browser.
@@ -47,10 +48,14 @@ function App(){
    finally{loading=false}
   }
   function resume(){if(!document.hidden)void load()}
+  function push(event:MessageEvent){
+   if(event.origin===location.origin && ['orders-changed','open-orders'].includes(event.data?.type))resume()
+  }
+  navigator.serviceWorker?.addEventListener('message',push)
   load()
   const timer=setInterval(load,refresh)
   document.addEventListener('visibilitychange',resume)
-  return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',resume)}
+  return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
  },[token,refresh])
  useEffect(()=>{
   if(!url||!token)return
@@ -112,23 +117,21 @@ const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
 function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
- const [page,change]=useState(owner?0:1),[open,toggle]=useState(false)
+ const [page,change]=useState(owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
  const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
  const [period,setPeriod]=useState(7)
  const today=day(Date.now())
  const [chosen,choose]=useState(today)
  function go(i:number){notify("");change(i);toggle(false);search('');select('All');pick('');window.scrollTo(0,0)}
- function viewOrder(id:string){
-  go(1)
-  search('#'+id.slice(0,6).toUpperCase())
-  requestAnimationFrame(()=>{
-   const details=document.getElementById('order-'+id)
-   if(details instanceof HTMLDetailsElement){
-    details.open=true
-    details.querySelector('summary')?.focus()
-   }
-  })
- }
+ useEffect(()=>{
+  if(!owner||!url)return
+  refreshWorker()
+  function openOrders(event:MessageEvent){
+   if(event.origin===location.origin && event.data?.type==='open-orders')go(1)
+  }
+  navigator.serviceWorker?.addEventListener('message',openOrders)
+  return ()=>navigator.serviceWorker?.removeEventListener('message',openOrders)
+ },[owner])
  const [notice,notify]=useState('')
  const [saving,lock]=useState(false)
  const [sample,setSample]=useState<Record<string,Order>>({})
@@ -214,7 +217,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  </div>}</aside></details>)}
  {!list.length&&<div className="empty">No matching orders</div>}</div>
  return <div className="shell">
- {owner&&<OrderAlerts rows={source} view={viewOrder}/>}
+
  {open&&<button className="shade" aria-label="Close menu" onClick={()=>toggle(false)}/>}
  <nav className={open?'open':''}><div className="brand"><img width="55" src="/logo.jpg" alt=""/>Softyen</div>
  <small>WORKSPACE</small>
@@ -241,7 +244,8 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Order history only</b></div><p>Staff access is read-only. Use the connected dashboard to manage access.</p></section>}
- {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div>{url&&<AlertPreference token={token}/>}</section>}
+ {owner&&page===7&&url&&<AlertPreference token={token}/> }
+ {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
  <footer>Softyen · Sowcarpet · Updates every {refresh/1000} seconds</footer></main></div>
 }
 function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){

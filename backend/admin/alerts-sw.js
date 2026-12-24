@@ -1,33 +1,48 @@
-self.addEventListener('notificationclick', event => {
-  event.notification.close()
+// The admin worker only handles Web Push. It never caches order or login data.
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.clients.claim()
+  await caches.delete('softyen-push-check').catch(() => false)
+})()))
+
+async function desks() {
+  const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true})
+  return windows.filter(client => /^\/admin\/?$/.test(new URL(client.url).pathname))
+}
+
+self.addEventListener('push', event => {
   event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true})
-    const desk = windows.find(client => /^\/admin\/?$/.test(new URL(client.url).pathname))
-    return desk ? desk.focus() : self.clients.openWindow('/admin')
+    let payload
+    try { payload = event.data?.json() } catch {}
+    const check = payload?.id === 'test'
+    const title = check ? 'Softyen · Order alerts enabled' : 'Softyen · New pickup order'
+    const body = check ? 'This device can receive new order notifications.' : 'Tap to view orders.'
+    const tag = check ? 'softyen-confirmation' : 'softyen-' + (payload?.id || crypto.randomUUID())
+    try {
+      await self.registration.showNotification(title, {
+        body, tag, icon:'/admin/icon.png', renotify:check, requireInteraction:!check, data:{check}
+      })
+    } catch {
+      await self.registration.showNotification(title, {body, tag, data:{check}})
+    }
+    for (const client of await desks()) {
+      client.postMessage(check ? {type:'push-confirmed', checkId:payload.checkId} : {type:'orders-changed'})
+    }
   })())
 })
 
-// Replace older polling-only workers even if the dashboard is still open.
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
-self.addEventListener('push',event=>{
- event.waitUntil((async()=>{
-  let id
-  try { id=event.data?.json()?.id } catch {}
-  const test=id==='test'
-  const title=test?'Softyen · Test notification':'Softyen · New pickup order'
-  const body=test?'This device received a Web Push test.':'Open the order desk for details.'
-  try {
-   await self.registration.showNotification(title,{
-    body,icon:'/admin/icon.png',tag:'softyen-'+(id||Date.now()),renotify:test,silent:false
-   })
-  } catch {
-   await self.registration.showNotification(title,{body})
-  }
-  // Keep only a device-local timestamp. Never store order data here.
-  if(test)try{
-   const cache=await caches.open('softyen-push-check')
-   await cache.put('/admin/last-test',new Response(String(Date.now())))
-  }catch{}
- })())
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  event.waitUntil((async () => {
+    const orders = !event.notification.data?.check
+    const [desk] = await desks()
+    if (desk) {
+      try {
+        await desk.focus()
+        if (orders) desk.postMessage({type:'open-orders'})
+        return
+      } catch { /* Tab closed during focus. */ }
+    }
+    return self.clients.openWindow(orders ? '/admin/#orders' : '/admin/')
+  })())
 })

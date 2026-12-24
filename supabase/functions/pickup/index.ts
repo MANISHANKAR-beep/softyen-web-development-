@@ -1,6 +1,6 @@
 import {checkout,hash,buildReceipt,site,BadRequestException,ConflictException} from './pricing.ts'
 import {seed,renderCatalog} from './menu.ts'
-import {ensureKeys,publicKey,broadcast,send} from './push.ts'
+import {ensureKeys,publicKey,broadcast,deliver} from './push.ts'
 declare const EdgeRuntime:{waitUntil(p:Promise<void>):void}
 const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey,authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
 const reply=(status:number,data:object)=>Response.json(data,{status,headers})
@@ -18,7 +18,7 @@ Deno.serve(async req=>{
   const authorization=req.headers.get('authorization')
   if(!authorization?.startsWith('Bearer '))return reply(401,{})
   try{
-   const {operation,device}=await req.json()
+   const {operation,device,checkId}=await req.json()
    if(!['key','status','enable','disable','test'].includes(operation))return reply(400,{})
    const result=await fetch(base+'/rest/v1/rpc/order_push_device',{method:'POST',
     headers:{apikey:Deno.env.get('SUPABASE_ANON_KEY')!,authorization,'Content-Type':'application/json'},
@@ -28,8 +28,11 @@ Deno.serve(async req=>{
    if(operation!=='disable')await ensureKeys(rpc)
    if(operation==='test'){
     if(!active)return reply(403,{})
-    await new Promise(resolve=>setTimeout(resolve,10000))
-    if(await send(device,'test')>=300)return reply(502,{})
+    // Echo an opaque receipt token only to this owner's registered browser.
+    if(checkId!==undefined && (typeof checkId!=='string'||!/^[0-9a-f-]{36}$/i.test(checkId)))return reply(400,{})
+    const status=await deliver(device,'test',rpc,checkId)
+    if(status===404||status===410)return reply(200,{active:false,expired:true})
+    if(status>=300)return reply(502,{})
    }
    return reply(200,{active,publicKey})
   }catch{return reply(400,{})}
