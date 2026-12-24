@@ -16,6 +16,22 @@ export function AlertPreference({token}:{token:string}){
   const [on,setOn]=useState(false)
   const [busy,setBusy]=useState(supported)
   const [message,setMessage]=useState('')
+  const [received,setReceived]=useState('')
+  useEffect(()=>{
+    if(!on||!('caches' in window))return
+    let active=true
+    async function check(){
+      const cache=await caches.open('softyen-push-check')
+      const result=await cache.match('/admin/last-test')
+      const time=result&&Number(await result.text())
+      if(active&&time)setReceived(new Date(time).toLocaleString())
+    }
+    const update=()=>{void check().catch(()=>{})}
+    update()
+    const timer=setInterval(update,4000)
+    document.addEventListener('visibilitychange',update)
+    return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',update)}
+  },[on])
   const key=useRef('')
   async function call(operation:string,device?:PushSubscription|null){
     const response=await post('/functions/v1/pickup',{operation,device},token,'alerts')
@@ -25,7 +41,7 @@ export function AlertPreference({token}:{token:string}){
     if(!supported)return
     let mounted=true
     async function load(){
-      const registration=await navigator.serviceWorker.register('/admin/alerts-sw.js')
+      const registration=await navigator.serviceWorker.register('/admin/alerts-sw.js',{updateViaCache:'none'})
       const device=await registration.pushManager.getSubscription()
       const result=await call('status',device)
       if(!mounted)return
@@ -36,7 +52,7 @@ export function AlertPreference({token}:{token:string}){
       .finally(()=>{if(mounted)setBusy(false)})
     return ()=>{mounted=false}
   },[token])
-  async function change(action:'enable'|'disable'|'test'){
+  async function change(action:'enable'|'disable'|'test'|'local'){
     setBusy(true)
     setMessage('')
     try{
@@ -46,6 +62,11 @@ export function AlertPreference({token}:{token:string}){
       }
       const registration=await navigator.serviceWorker.getRegistration('/admin/')
       if(!registration?.active)throw Error()
+      if(action==='local'){
+        await registration.showNotification('Softyen · Device check',{body:'Local notification test',icon:'/admin/icon.png'})
+        setMessage('No banner? Allow pop-ups and lock-screen alerts in your phone’s notification settings for this browser or installed app.')
+        return
+      }
       let device=await registration.pushManager.getSubscription()
       if(action==='enable'){
         device??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key.current})
@@ -60,7 +81,7 @@ export function AlertPreference({token}:{token:string}){
         if(!device)throw Error()
         setMessage('Lock your phone now. The test will arrive in about 10 seconds.')
         await call(action,device)
-        setMessage('Test sent. Check your notification centre.')
+        setMessage('Push service accepted the test. Check the last received time below.')
       }
     }catch{setMessage('Could not update alerts. Check permissions and reopen Settings to retry.')}
     finally{setBusy(false)}
@@ -72,7 +93,9 @@ export function AlertPreference({token}:{token:string}){
     </div>
     <p>{supported?'Receive private order alerts even after closing the dashboard or signing out. Enable only on your own device. Allow lock-screen alerts in device settings.':'On iPhone, use Safari → Share → Add to Home Screen, then open Softyen from its icon. Otherwise use a browser that supports Web Push.'}</p>
     {on&&<button disabled={busy} onClick={()=>change('test')}>Send test in 10 seconds</button>}
+    {on&&<button disabled={busy} onClick={()=>change('local')}>Test local banner</button>}
     <p role="status">{message}</p>
+    {on&&<p>Last Web Push test received on this device · {received||'None recorded'}</p>}
   </>
 }
 
