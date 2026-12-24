@@ -40,8 +40,18 @@ jobs:
           node backend/build-desk.cjs
       - name: Deploy standalone order desk
         env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
+          api="https://api.vercel.com/v9/projects"
+          auth="Authorization: Bearer $VERCEL_TOKEN"
+          status=$(curl -sS -o "$RUNNER_TEMP/desk.json" -w '%{http_code}' -H "$auth" "$api/softyen-admin?teamId=$VERCEL_ORG_ID")
+          if [ "$status" = 404 ]; then
+            curl -fsS -H "$auth" -H 'Content-Type: application/json' -d '{"name":"softyen-admin","framework":null}' "$api?teamId=$VERCEL_ORG_ID" > "$RUNNER_TEMP/desk.json"
+          fi
+          export VERCEL_PROJECT_ID
+          VERCEL_PROJECT_ID=$(jq -er 'select(.name=="softyen-admin" and .accountId==env.VERCEL_ORG_ID) | .id' "$RUNNER_TEMP/desk.json")
+          test -n "$VERCEL_PROJECT_ID"
           cd dist/softyen-admin
-          npx --yes vercel@68.9.0 deploy --prod --yes --scope curators5 --token "$VERCEL_TOKEN"
-          curl -fsSL https://softyen-admin.vercel.app/app.js | cmp - app.js
+          npx --yes vercel@68.9.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+          curl --retry 3 --retry-all-errors -fsSL https://softyen-admin.vercel.app/app.js | cmp - app.js
