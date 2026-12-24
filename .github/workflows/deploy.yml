@@ -12,8 +12,6 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      ADMIN_PROJECT: ${{ secrets.VERCEL_ADMIN_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,18 +34,3 @@ jobs:
           test -n "$VERCEL_ORG_ID"
           test -n "$VERCEL_PROJECT_ID"
           npx --yes vercel@68.9.0 deploy --prod --yes --token "$VERCEL_TOKEN"
-      - name: Build standalone order desk
-        if: env.ADMIN_PROJECT != ''
-        run: |
-          npm ci --prefix backend --include=dev --no-audit --no-fund
-          node backend/build-desk.cjs
-      - name: Deploy standalone order desk
-        if: env.ADMIN_PROJECT != ''
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          export VERCEL_PROJECT_ID="$ADMIN_PROJECT"
-          cd dist/softyen-admin
-          npx --yes vercel@68.9.0 deploy --prod --yes --token "$VERCEL_TOKEN"
-          curl -fsSL https://softyen-admin.vercel.app/app.js | cmp - app.js

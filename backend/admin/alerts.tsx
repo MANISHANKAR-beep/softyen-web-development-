@@ -19,7 +19,7 @@ async function alertBackground(id:string) {
   if (!document.hidden || !enabled()) return
   const options = {body:'Open the order desk for details.',icon:'/logo.jpg',tag:'softyen-'+id}
   const title = 'Softyen · New pickup order'
-  const worker = await navigator.serviceWorker?.getRegistration()
+  const worker = await navigator.serviceWorker?.getRegistration('/admin/')
   if (worker?.active) return worker.showNotification(title,options)
   const notification = new Notification(title, options)
   notification.onclick = () => {window.focus(); notification.close()}
@@ -41,7 +41,7 @@ export function AlertPreference(){
         return
       }
       if('serviceWorker' in navigator){
-        await navigator.serviceWorker.register('./alerts-sw.js')
+        await navigator.serviceWorker.register('/admin/alerts-sw.js')
       }
       localStorage.setItem(setting,'on')
       setOn(true)
