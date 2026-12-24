@@ -155,11 +155,11 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
   finally{lock(false)}
  }
  async function collect(o:Order,value:string){
-  if(!owner||saving||!methods[value]||!confirm('Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
+  if(saving||!methods[value]||!confirm('Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
   lock(true)
   try{
    const updated=url?await collectPayment(token,o.id,value):{...o,payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
-   if(url)replace(updated)
+   if(url)replace({...o,...updated})
    else setSample(old=>({...old,[o.id]:updated}))
    notify(code(o)+' paid by '+methods[value]+'.')
   }catch{notify('Could not confirm payment. Refresh and check the order.')}
@@ -201,7 +201,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · {method(o)} · Ordered {date(created_at)} IST
  {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
  {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
- {owner&&o.status==='confirmed'&&o.paymentStatus==='unpaid'&&
+ {(!owner||o.status==='confirmed')&&o.paymentStatus==='unpaid'&&
  <div className="collection">
  <label>Collected by<select aria-label={'Payment method '+code(o)} defaultValue={o.pickupMethod||o.payment||''} disabled={saving}>
  {!o.pickupMethod&&!methods[o.payment||'']&&<option value={o.payment||''} disabled>Choose method</option>}
@@ -243,7 +243,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  <section><h2>Busiest hour</h2><strong>{recent.length?String(peak).padStart(2,'0')+':00 IST':'—'}</strong><p>{recent.length?hours[peak]+' orders during this hour':'No orders yet'}</p><h2>Visitor conversion</h2><p>Waiting for visitor tracking and verified payments.</p></section></div></>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
- {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Order history only</b></div><p>Staff access is read-only. Use the connected dashboard to manage access.</p></section>}
+ {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
  {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
  {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
  <footer>Softyen · Sowcarpet · Updates every {refresh/1000} seconds</footer></main></div>
@@ -458,14 +458,14 @@ function Staff({token}:{token:string}){
  <section className="staff">
  <h2>{target?'Reset password for '+target.username:'Create account'}</h2>
  <div role="status">{message}</div>
- <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can read order history, phone numbers and payment details.'}</p>
+ <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can view orders, phone numbers and payment details and confirm payments at pickup.'}</p>
  <form key={attempt} method="post" autoComplete={target?.self?'on':'off'} onSubmit={create} noValidate onInput={e=>{
   const field=(e.target as HTMLInputElement).name
   if(field===issue?.field||(field==='password'&&issue?.field==='repeat'))setIssue(undefined)
   say('')
  }}>
  {target?.self&&<input type="hidden" name="username" autoComplete="username" value={target.username}/>}
- {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Read only</option><option value="owner">Owner · Full access</option></select></label>}
+ {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Orders and payment confirmation</option><option value="owner">Owner · Full access</option></select></label>}
  {!target&&<p>Username assigned automatically · SY-{role.toUpperCase()}-…</p>}
  <Secret label={target?'New password':'Password'} invalid={issue?.field==='password'}/>
  {issue?.field==='password'&&hint('password')}
@@ -483,7 +483,7 @@ function Staff({token}:{token:string}){
  {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
  {members.map(m=>{
  const name=m.username
- return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Read only'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
+ return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
  </section></div>
 }
