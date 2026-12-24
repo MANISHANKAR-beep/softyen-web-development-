@@ -78,3 +78,29 @@ manage accounts, orders and the menu. Staff receive read-only order history.
 Keep SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in backend/.env.local and
 PICKUP_KEY in backend/.env.pickup. Never commit these files. The storefront
 deployment excludes both backend/ and supabase/.
+
+## Owner analytics
+
+Run `npm test` and `node analytics.test.cjs` from this directory for the local
+order and database checks. The browser preview uses simulated data. No
+database connection is required for these tests.
+
+For a release, apply `analytics.sql` once after the existing orders and admin
+roles schema, then update the pickup function with the existing bundle from
+`edge-files.cjs`, then release the storefront and admin build. Do not enable
+the browser code ahead of CORS support for the visit header. The edge handler
+accepts measurements only from the configured storefront origin. The reporting
+RPC requires an authenticated owner. Staff can still confirm payments.
+
+The browser sends random IDs, event kind, page name, device class and a
+source category. It skips measurement when storage is unavailable, Global
+Privacy Control is on or Do Not Track is set. Browser IDs expire after 90 days.
+A visit ends after 30 minutes without a recorded action or at midnight in
+Chennai. The database periodically removes activity and attribution rows
+older than 93 days during new event writes. This does not remove orders.
+
+An order is attributed only after the checkout handler persists it. Attribution
+is best effort and never changes the order or the price. Browser counts are
+estimates. Untracked orders still count in sales. Only counter payments marked
+paid count toward revenue. Historical visitor data cannot be reconstructed
+from order history.

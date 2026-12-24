@@ -74,3 +74,41 @@ test('restart retains orders and verified identities control access',async t=>{
   if(key===staff)assert.equal((await (await real(base+'orders',{headers})).json()).length,1)
  }
 })
+
+import {ist,ledger,range,previous,ratio,OrderRow} from './admin/report'
+
+test('analytics uses Chennai dates and only counts money once it is collected',()=>{
+ const before='2026-01-01T18:29:59Z',during='2026-01-01T18:30:00Z'
+ assert.equal(ist(before),'2026-01-01')
+ assert.equal(ist(during),'2026-01-02')
+ const dates=range('2026-01-02','2026-01-02')
+ assert.deepEqual(previous(dates),['2026-01-01'])
+ assert.equal(ratio(0,0),null)
+ const item='softy|Vanilla Cup / Cone'
+ function order(created_at:string,details:Partial<OrderRow['receipt']>):OrderRow{
+   return {created_at,receipt:{status:'confirmed',totalPaise:8000,payment:'upi',paymentStatus:'paid',paidBy:'account1',
+     phone:'sample',items:[{id:item,quantity:2,totalPaise:8000}],...details}}
+ }
+ const a=ledger([
+  order(before,{paidAt:before}),
+  order(before,{paidAt:during}),
+  order(during,{paymentStatus:'unpaid'}),
+  order(during,{status:'deleted'}),
+  order(during,{status:'cancelled'}),
+  order(during,{phone:'second',payment:'cash',paidBy:'account2'}),
+  order(during,{paidAt:'2026-01-02T18:30:00Z'})
+ ],dates,[item,'waffle|Vanilla Waffle Cone'])
+ assert.equal(a.orders,3)
+ assert.equal(a.paid,2)
+ assert.equal(a.revenue,16000)
+ assert.equal(a.byMethod.get('cash')?.amount,8000)
+ assert.equal(a.byStaff.get('account1')?.n,1)
+ assert.equal(a.due,8000)
+ assert.equal(a.cancelled,8000)
+ assert.equal(a.hours[0],3)
+ assert.equal(a.products[0].units,4)
+ assert.equal(a.products[1].units,0)
+ assert.equal(a.returning,1)
+ assert.equal(a.fresh,1)
+ assert.equal(a.missingDates,1)
+})

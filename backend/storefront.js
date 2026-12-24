@@ -1,4 +1,7 @@
 import {renderCatalog} from './menu'
+import {measure,visitHeader} from './visits'
+window.softyenMetrics={measure,visitHeader}
+measure('view')
 async function start(){
   try {
     const response=await fetch(process.env.SOFTYEN_URL+'/rest/v1/rpc/softyen_menu',{

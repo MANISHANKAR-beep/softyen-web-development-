@@ -2,18 +2,30 @@ import {checkout,hash,buildReceipt,site,BadRequestException,ConflictException} f
 import {seed,renderCatalog} from './menu.ts'
 import {ensureKeys,publicKey,broadcast,deliver} from './push.ts'
 declare const EdgeRuntime:{waitUntil(p:Promise<void>):void}
-const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey,authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
+const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey,authorization,x-softyen-visit','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
 const reply=(status:number,data:object)=>Response.json(data,{status,headers})
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const base=Deno.env.get('SUPABASE_URL')!
 async function rpc(name:string,data:object){
  const r=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(data)})
- const result=await r.json()
  if(!r.ok)throw r.status
- return result
+ const result=await r.text()
+ return result?JSON.parse(result):null
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{headers})
+ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
+ if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='measure'){
+  if(req.headers.get('origin')!==headers['Access-Control-Allow-Origin']||Number(req.headers.get('content-length'))>1024)return reply(400,{})
+  try{
+   const {event_id,visit_id,browser_id,event_kind,page_name,device_type,source_name}=await req.json()
+   if(![event_id,visit_id,browser_id].every(v=>typeof v==='string'&&uuid.test(v))||
+     !['view','cart','checkout'].includes(event_kind)||!['Home','Menu','Cakes','Galleria','About','Contact'].includes(page_name)||
+     !['Phone','Tablet','Desktop'].includes(device_type)||!['Direct','Search','Referral','WhatsApp','Facebook','Instagram'].includes(source_name))return reply(400,{})
+   await rpc('record_store_event',{event_id,visit_id,browser_id,event_kind,page_name,device_type,source_name})
+   return reply(200,{})
+  }catch{return reply(400,{})}
+ }
  if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='alerts'){
   const authorization=req.headers.get('authorization')
   if(!authorization?.startsWith('Bearer '))return reply(401,{})
@@ -53,6 +65,11 @@ Deno.serve(async req=>{
    saved=await rpc('edge_pickup',{...args,revision,payload})
    // A concurrent replay receives the winner's UUID, never its own.
    if(!args.dry_run&&saved.id===payload.id){
+    const visit_id=req.headers.get('x-softyen-visit')
+    if(visit_id&&uuid.test(visit_id)){
+     const track=rpc('attribute_store_order',{order_key:saved.id,visit_id}).catch(()=>console.warn('Visit attribution unavailable'))
+     if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(track)
+    }
     const task=broadcast(saved.id,rpc).catch(()=>console.warn('Order alerts unavailable'))
     if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(task)
    }

@@ -18,6 +18,7 @@ let html = fs.readFileSync('backend/admin/index.html', 'utf8')
 for(const file of ['manifest.webmanifest','icon.png']) fs.copyFileSync('backend/admin/'+file,out+'/'+file)
 fs.copyFileSync('backend/admin/alerts-sw.js', out + '/alerts-sw.js')
 fs.copyFileSync('backend/admin/style.css', out + '/style.css')
+fs.appendFileSync(out+'/style.css', '\n'+fs.readFileSync('backend/admin/analytics.css','utf8'))
 if (!url || !key) {
   console.warn('Dashboard configuration pending')
   html = html.replace(/<div id="root">.*<\/script>/,

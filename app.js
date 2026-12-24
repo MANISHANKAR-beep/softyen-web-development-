@@ -70,6 +70,7 @@ function save(){sset(cartStorage,JSON.stringify(cart))}
 function count(){var n=0;for(var k in cart)n+=cart[k].qty;return n}
 function total(){var t=0;for(var k in cart)t+=cart[k].qty*cart[k].price;return t}
 function addItem(id,obj,d){var c=cart[id];if(!c){if(d<=0)return;c=cart[id]={name:obj.name,price:obj.price,note:obj.note||"",qty:0}}
+  if(d>0&&window.softyenMetrics)window.softyenMetrics.measure('cart');
   c.qty+=d;if(c.qty<=0)delete cart[id];save();sync()}
 function orderText(pay){
   var L=["Hi Softyen, I'd like to order:"];
@@ -95,7 +96,7 @@ function needInfo(){var f=$("#cname"),p=$("#cphone"),nok=f.value.trim().length>0
   $("#cnerr").textContent=nok?"":"Please enter your name to continue.";
   $("#cperr").textContent=pok?"":(pv?"Please enter a valid 10-digit phone number.":"Please enter your phone number to continue.");
   if(!nok)f.focus();else if(!pok)p.focus();return !(nok&&pok)}
-$("#cpay").addEventListener("click",function(){if(needInfo())return;step(2)});
+$("#cpay").addEventListener("click",function(){if(needInfo())return;if(window.softyenMetrics)window.softyenMetrics.measure('checkout');step(2)});
 $("#cwa").addEventListener("click",function(e){if(!$("#cname").value.trim()||!phoneOk($("#cphone").value)){e.preventDefault();step(1);needInfo()}});$("#cback").addEventListener("click",function(){step(1)});
 $("#cname").addEventListener("input",function(){if(this.value.trim()){this.classList.remove("invalid");$("#cnerr").textContent=""}sync()});$("#cphone").addEventListener("input",function(){if(phoneOk(this.value)){this.classList.remove("invalid");$("#cperr").textContent=""}sync()});$("#cnote").addEventListener("input",sync);
 var checkoutEnabled=document.querySelector('meta[name="pickup-api"]');
@@ -137,7 +138,7 @@ if(checkoutEnabled){
       var storageKey=cartStorage+'-'+digest;
       var key=sessionStorage.getItem(storageKey)||crypto.randomUUID();
       sessionStorage.setItem(storageKey,key);
-      var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{...(checkoutEnabled.dataset.key?{apikey:checkoutEnabled.dataset.key}:{}),'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup'},body:body,signal:AbortSignal.timeout(20000)});
+      var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{...(checkoutEnabled.dataset.key?{apikey:checkoutEnabled.dataset.key}:{}),'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup',...(window.softyenMetrics?window.softyenMetrics.visitHeader():{})},body:body,signal:AbortSignal.timeout(20000)});
       if(response.status===400||response.status===409){
         feedback.textContent=(await response.json()).message||'Check your order details.';return;
       }

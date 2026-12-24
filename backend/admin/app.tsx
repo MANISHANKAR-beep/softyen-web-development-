@@ -1,4 +1,5 @@
 import "../../data.js"
+import {Analytics} from "./analytics"
 import {refreshWorker, AlertPreference} from './alerts'
 import {createAccount,team,url,dashboard,collectPayment,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect} from 'react'
@@ -24,6 +25,7 @@ function offerPasswordSave(id:string,password:string){
 }
 
 function App(){
+ const [revision,refreshOrders]=useState(0)
  const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
  const [token,login]=useState(initial),[error,fail]=useState('')
  const [rows,set]=useState<Row[]>([]),[total,sum]=useState<number>()
@@ -56,7 +58,7 @@ function App(){
   const timer=setInterval(load,refresh)
   document.addEventListener('visibilitychange',resume)
   return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
- },[token,refresh])
+ },[token,refresh,revision])
  useEffect(()=>{
   if(!url||!token)return
   let last=Date.now()
@@ -104,7 +106,7 @@ function App(){
   form.requestSubmit()
  }}>{role} demo</button>)}</div>}
  </form></div>
- return <Desk token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
+ return <Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
 }
 const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings]
@@ -116,7 +118,7 @@ const method=(o:Order)=>methods[o.payment||'']||methods[o.pickupMethod||'']||'Pa
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
-function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
+function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
  const [page,change]=useState(owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
  const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
  const [period,setPeriod]=useState(7)
@@ -177,13 +179,6 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  const recent=rows.filter(r=>range.includes(day(r.created_at)))
  const counts=range.map(d=>recent.filter(r=>day(r.created_at)===d).length)
  const max=Math.max(4,...counts)
- const products:Record<string,number>={}
- const hours=Array(24).fill(0)
- for(const r of recent){
-  hours[new Date(Date.parse(r.created_at)+19800000).getUTCHours()]++
-  for(const i of r.receipt.items)products[itemName(i)]=(products[itemName(i)]||0)+i.quantity
- }
- const peak=hours.indexOf(Math.max(...hours))
  const chart=<section><div className="between"><h2>Order activity</h2><select aria-label="Chart period" value={period} onChange={e=>setPeriod(+e.target.value)}>{[7,14,30].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></div>
  <p>{recent.length} orders · {amount(recent)} order value</p>
  <div className="bars">{range.map((d,i)=><button key={d} onClick={()=>{go(1);pick(d)}} title={format(d)+' · '+counts[i]+' orders'} aria-label={format(d)+' '+counts[i]+' orders'}>
@@ -224,7 +219,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  {pages.map((p,i)=>{const Icon=icons[i];return (owner||i===1)&&<button className={page===i?'active':''} key={p} onClick={()=>go(i)}><Icon/>{p}</button>})}
  <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
  <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status">{url?'Live orders':'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
- <div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>
+ {page!==4&&<div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>}
  {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
@@ -239,14 +234,13 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
  <button className="link" onClick={()=>go(page)}>Reset</button></div>{table(filtered)}</section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
- {owner&&page===4&&<>{chart}<div className="pair"><section><h2>Top items · {period} days</h2>{Object.entries(products).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,n])=><div className="row" key={name}>{name}<b>{n} ordered</b></div>)}{!recent.length&&<p>No orders in this period.</p>}</section>
- <section><h2>Busiest hour</h2><strong>{recent.length?String(peak).padStart(2,'0')+':00 IST':'—'}</strong><p>{recent.length?hours[peak]+' orders during this hour':'No orders yet'}</p><h2>Visitor conversion</h2><p>Waiting for visitor tracking and verified payments.</p></section></div></>}
+ {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
  {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
  {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
- <footer>Softyen · Sowcarpet · Updates every {refresh/1000} seconds</footer></main></div>
+ <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
 }
 function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){
  const month=chosen.slice(0,7)
