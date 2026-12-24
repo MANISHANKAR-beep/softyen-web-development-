@@ -1,6 +1,8 @@
 import {checkout,hash,buildReceipt,site,BadRequestException,ConflictException} from './pricing.ts'
 import {seed,renderCatalog} from './menu.ts'
-const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
+import {ensureKeys,publicKey,broadcast,send} from './push.ts'
+declare const EdgeRuntime:{waitUntil(p:Promise<void>):void}
+const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey,authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
 const reply=(status:number,data:object)=>Response.json(data,{status,headers})
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const base=Deno.env.get('SUPABASE_URL')!
@@ -12,6 +14,26 @@ async function rpc(name:string,data:object){
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{headers})
+ if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='alerts'){
+  const authorization=req.headers.get('authorization')
+  if(!authorization?.startsWith('Bearer '))return reply(401,{})
+  try{
+   const {operation,device}=await req.json()
+   if(!['key','status','enable','disable','test'].includes(operation))return reply(400,{})
+   const result=await fetch(base+'/rest/v1/rpc/order_push_device',{method:'POST',
+    headers:{apikey:Deno.env.get('SUPABASE_ANON_KEY')!,authorization,'Content-Type':'application/json'},
+    body:JSON.stringify({operation,device_data:device||{}})})
+   if(!result.ok)return reply(403,{})
+   const active=await result.json()
+   if(operation!=='disable')await ensureKeys(rpc)
+   if(operation==='test'){
+    if(!active)return reply(403,{})
+    await new Promise(resolve=>setTimeout(resolve,10000))
+    if(await send(device,'test')>=300)return reply(502,{})
+   }
+   return reply(200,{active,publicKey})
+  }catch{return reply(400,{})}
+ }
  const key=req.headers.get('idempotency-key')||''
  if(req.method!=='POST'||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/i.test(key)||req.headers.get('x-softyen-mode')!=='pickup'||Number(req.headers.get('content-length'))>50000)return reply(400,{message:'Invalid checkout request.'})
  try{
@@ -26,6 +48,11 @@ Deno.serve(async req=>{
    const payload=buildReceipt(data,menu)
    if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod})
    saved=await rpc('edge_pickup',{...args,revision,payload})
+   // A concurrent replay receives the winner's UUID, never its own.
+   if(!args.dry_run&&saved.id===payload.id){
+    const task=broadcast(saved.id,rpc).catch(()=>console.warn('Order alerts unavailable'))
+    if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(task)
+   }
   }
   const {id,status,totalPaise}=saved
   return reply(200,{id,status,totalPaise})

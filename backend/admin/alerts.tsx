@@ -9,54 +9,70 @@ type Incoming = {
   pickup?:string
 }
 
-const setting = 'softyen-owner-alerts'
-const enabled = () => 'Notification' in window && Notification.permission === 'granted' &&
-  localStorage.getItem(setting) === 'on'
+import {post} from './live'
 
-// No customer or payment details on a lock screen. This worker only displays
-// notifications requested by the open owner dashboard, never handles traffic.
-async function alertBackground(id:string) {
-  if (!document.hidden || !enabled()) return
-  const options = {body:'Open the order desk for details.',icon:'/logo.jpg',tag:'softyen-'+id}
-  const title = 'Softyen · New pickup order'
-  const worker = await navigator.serviceWorker?.getRegistration('/admin/')
-  if (worker?.active) return worker.showNotification(title,options)
-  const notification = new Notification(title, options)
-  notification.onclick = () => {window.focus(); notification.close()}
-}
-
-export function AlertPreference(){
-  const [on,setOn]=useState(enabled)
+export function AlertPreference({token}:{token:string}){
+  const supported='Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
+  const [on,setOn]=useState(false)
+  const [busy,setBusy]=useState(supported)
   const [message,setMessage]=useState('')
-  async function change(){
-    setMessage('')
-    if(on){
-      localStorage.removeItem(setting)
-      setOn(false)
-      return
+  const key=useRef('')
+  async function call(operation:string,device?:PushSubscription|null){
+    const response=await post('/functions/v1/pickup',{operation,device},token,'alerts')
+    return response.json()
+  }
+  useEffect(()=>{
+    if(!supported)return
+    let mounted=true
+    async function load(){
+      const registration=await navigator.serviceWorker.register('/admin/alerts-sw.js')
+      const device=await registration.pushManager.getSubscription()
+      const result=await call('status',device)
+      if(!mounted)return
+      key.current=result.publicKey
+      setOn(!!device&&result.active&&Notification.permission==='granted')
     }
+    load().catch(()=>{if(mounted)setMessage('Unable to check alerts. Reopen Settings to retry.')})
+      .finally(()=>{if(mounted)setBusy(false)})
+    return ()=>{mounted=false}
+  },[token])
+  async function change(action:'enable'|'disable'|'test'){
+    setBusy(true)
+    setMessage('')
     try{
-      if(await Notification.requestPermission()!=='granted'){
-        setMessage('Allow notifications in your browser settings to receive alerts in other tabs.')
+      if(action==='enable'&&await Notification.requestPermission()!=='granted'){
+        setMessage('Allow notifications for this site in your browser or phone settings.')
         return
       }
-      if('serviceWorker' in navigator){
-        await navigator.serviceWorker.register('/admin/alerts-sw.js')
+      const registration=await navigator.serviceWorker.getRegistration('/admin/')
+      if(!registration?.active)throw Error()
+      let device=await registration.pushManager.getSubscription()
+      if(action==='enable'){
+        device??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key.current})
+        if(!(await call(action,device)).active)throw Error()
+        setOn(true)
+        setMessage('Push enabled. Send a test to check your phone settings.')
+      }else if(action==='disable'){
+        if(device){await call(action,device);await device.unsubscribe()}
+        setOn(false)
+        setMessage('Order notifications are off on this device.')
+      }else{
+        if(!device)throw Error()
+        setMessage('Lock your phone now. The test will arrive in about 10 seconds.')
+        await call(action,device)
+        setMessage('Test sent. Check your notification centre.')
       }
-      localStorage.setItem(setting,'on')
-      setOn(true)
-    }catch{
-      setMessage('This browser could not enable alerts. Dashboard popups are still on.')
-    }
+    }catch{setMessage('Could not update alerts. Check permissions and reopen Settings to retry.')}
+    finally{setBusy(false)}
   }
   return <>
     <div className="row">New order popups <b>On while signed in</b></div>
-    {'Notification' in window && <>
-      <div className="row">Browser notifications
-        <button className="primary" onClick={change}>{on?'Turn off':'Enable browser alerts'}</button>
-      </div>
-      <p role="status">{message||'Get a notification when you switch tabs. Keep this dashboard open and signed in.'}</p>
-    </>}
+    <div className="row">Device notifications
+      {supported&&<button className="primary" disabled={busy||!key.current} onClick={()=>change(on?'disable':'enable')}>{on?'Turn off':'Enable notifications'}</button>}
+    </div>
+    <p>{supported?'Receive private order alerts even after closing the dashboard or signing out. Enable only on your own device. Allow lock-screen alerts in device settings.':'On iPhone, use Safari → Share → Add to Home Screen, then open Softyen from its icon. Otherwise use a browser that supports Web Push.'}</p>
+    {on&&<button disabled={busy} onClick={()=>change('test')}>Send test in 10 seconds</button>}
+    <p role="status">{message}</p>
   </>
 }
 
@@ -71,7 +87,6 @@ export function OrderAlerts({rows,view}:{rows:{receipt:Incoming}[],view:(id:stri
     for(const {receipt} of rows){
       if(known && !known.has(receipt.id) && !current.has(receipt.id) && receipt.status==='confirmed'){
         arrivals.push(receipt.id)
-        void alertBackground(receipt.id).catch(()=>{ /* in-app alert remains available */ })
       }
       current.add(receipt.id)
     }

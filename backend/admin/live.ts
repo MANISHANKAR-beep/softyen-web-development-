@@ -1,9 +1,10 @@
 export const url=process.env.SOFTYEN_URL
 const apikey=process.env.SOFTYEN_KEY!
-async function post(path:string,body:object,token?:string){
+export async function post(path:string,body:object,token?:string,mode?:string){
  const headers:Record<string,string>={apikey,'Content-Type':'application/json'}
  if(token)headers.Authorization='Bearer '+token
- const response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})
+ if(mode)headers['x-softyen-mode']=mode
+ const response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(mode==='alerts'?30000:12000)})
  if(response.status===409)throw Error('conflict');if(!response.ok)throw Error('Request failed')
  return response
 }

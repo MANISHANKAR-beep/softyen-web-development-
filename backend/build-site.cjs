@@ -15,6 +15,7 @@ const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, '')
 const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim()
 let html = fs.readFileSync('backend/admin/index.html', 'utf8')
   .replace('"/style.css"', '"/admin/style.css"').replace('"/app.js"', '"/admin/app.js"')
+for(const file of ['manifest.webmanifest','icon.png']) fs.copyFileSync('backend/admin/'+file,out+'/'+file)
 fs.copyFileSync('backend/admin/alerts-sw.js', out + '/alerts-sw.js')
 fs.copyFileSync('backend/admin/style.css', out + '/style.css')
 if (!url || !key) {
