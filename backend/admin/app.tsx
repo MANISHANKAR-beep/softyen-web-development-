@@ -124,7 +124,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  const [chosen,choose]=useState(today)
  function go(i:number){notify("");change(i);toggle(false);search('');select('All');pick('');window.scrollTo(0,0)}
  useEffect(()=>{
-  if(!owner||!url)return
+  if(!url)return
   refreshWorker()
   function openOrders(event:MessageEvent){
    if(event.origin===location.origin && event.data?.type==='open-orders')go(1)
@@ -244,7 +244,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh}:{token:
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Order history only</b></div><p>Staff access is read-only. Use the connected dashboard to manage access.</p></section>}
- {owner&&page===7&&url&&<AlertPreference token={token}/> }
+ {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
  {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
  <footer>Softyen · Sowcarpet · Updates every {refresh/1000} seconds</footer></main></div>
 }
