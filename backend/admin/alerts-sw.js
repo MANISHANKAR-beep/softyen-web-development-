@@ -15,6 +15,14 @@ self.addEventListener('push', event => {
     let payload
     try { payload = event.data?.json() } catch {}
     const check = payload?.id === 'test'
+    if(/^summary-\d{4}-\d{2}-\d{2}$/.test(payload?.id)){
+      const day=payload.id.slice(8)
+      await self.registration.showNotification('Softyen · Daily sales report',{
+        body:'Your report for '+day+' is ready. Tap to review collections.',
+        tag:payload.id,icon:'/admin/icon.png',data:{day}
+      })
+      return
+    }
     const title = check ? 'Softyen · Order alerts enabled' : 'Softyen · New pickup order'
     const body = check ? 'This device can receive new order notifications.' : 'Tap to view orders.'
     const tag = check ? 'softyen-confirmation' : 'softyen-' + (payload?.id || crypto.randomUUID())
@@ -34,6 +42,8 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   event.waitUntil((async () => {
+    const day=event.notification.data?.day
+    if(day)return self.clients.openWindow('/admin/#report-'+day)
     const orders = !event.notification.data?.check
     const [desk] = await desks()
     if (desk) {

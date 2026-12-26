@@ -71,3 +71,37 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .ordering button:disabled{opacity:.52;cursor:default}
 .orderGuard{border-top:1px solid #eee2d4;padding-top:16px;font-size:13px;color:#346053}
 .ordering [role=status]:not(:empty){margin-top:14px;font-weight:600}
+
+.pair:has(.paymentPie){grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+.paymentPie .between,.biz .between,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.paymentPie select{padding:7px 10px;font-size:13px}
+.pieBody{display:grid;grid-template-columns:40% 1fr;gap:6%;align-items:center;min-height:166px}
+.pieDisc{aspect-ratio:1;border-radius:50%;max-width:172px;width:100%;margin:auto}
+.pieKey{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;font-weight:600;padding:9px 0}
+.pieKey+.pieKey{border-top:1px solid #eee8e1}
+.pieKey i{width:10px;height:10px;border-radius:3px}
+.pieKey span{font-size:13px;margin-left:auto;color:#786359;font-weight:400}
+.pieKey b{width:100%;padding-left:17px;font-size:16px}
+.biz summary{overflow-wrap:anywhere}
+.biz summary div{margin-right:auto}
+.purchase{background:#fcf8f2;border-left:3px solid #ffbf29;padding:13px;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.tools{margin:14px 0 22px}
+.biz button:disabled{opacity:.4;cursor:default}
+.reportScroll{overflow:auto;margin:16px 0}
+.salesSheet table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}
+.salesSheet :is(td,th){padding:11px 9px;border-bottom:1px solid #eee6dd}
+.salesSheet :is(td,th):first-child{text-align:left}
+.salesSheet th{background:#fbf5eb}
+.salesSheet .reportScroll:first-of-type tr:last-child,.salesSheet .reportScroll:nth-last-child(2) tbody tr:last-child{font-weight:bold;background:#fff0c5}
+@media(max-width:800px){.pair:has(.paymentPie){grid-template-columns:1fr}.biz input{max-width:100%}.biz .row{font-size:13px}}
+@media print{
+ body:has(.salesSheet){background:white}
+ .shell:has(.salesSheet) :is(nav,header,footer,.title,.tools,.shade){display:none}
+ .shell:has(.salesSheet) main{margin:0;padding:0}
+ .salesSheet{border:0;padding:0;box-shadow:none}
+ .salesSheet .reportScroll{overflow:visible}
+ .salesSheet :is(td,th){font-size:10pt;padding:4px}
+ .salesSheet tr{break-inside:avoid}
+}
+.auth .recovery{margin-top:1rem;font-size:.92rem;text-align:left;line-height:1.5}
+.auth .recovery summary{cursor:pointer;font-weight:700}

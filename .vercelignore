@@ -9,3 +9,4 @@ backend/*.cjs
 !backend/build-site.cjs
 supabase/
 dist/
+backend/ops/

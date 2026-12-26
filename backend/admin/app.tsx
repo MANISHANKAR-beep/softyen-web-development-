@@ -1,3 +1,6 @@
+import {ledger} from './report'
+import {PaymentPie,Customers,Reports,Activity} from './business'
+import {ContactRound,FileSpreadsheet,History} from 'lucide-react'
 import {Ordering} from "./ordering"
 import "../../data.js"
 import {Analytics} from "./analytics"
@@ -11,6 +14,7 @@ type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
 const cake=(o:Order)=>o.items.some(i=>i.grams)
+const reportDate=location.hash.match(/^#report-(\d{4}-\d{2}-\d{2})$/)?.[1]
 const openedFromOrder=url && location.hash==='#orders'
 const initial=url?'':location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
@@ -100,6 +104,7 @@ function App(){
  <Secret label="Password" current/>
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||!!token}>{busy||token?'Signing in…':'Sign in'}</button>
+ {url&&<details className="recovery"><summary>Need help signing in?</summary><p>Ask another owner to open Staff and choose Reset password next to your username. If all owners are locked out, contact your Supabase project administrator. Never share your current password.</p></details>}
  {demo&&<div className="choices">{['Owner','Staff'].map(role=><button type="button" key={role} onClick={e=>{
   const form=e.currentTarget.form!
   form.querySelector<HTMLInputElement>('[name=email]')!.value=role.toLowerCase()+'@demo.invalid'
@@ -109,8 +114,8 @@ function App(){
  </form></div>
  return <Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
 }
-const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings']
-const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings]
+const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings','Customers','Reports','Activity']
+const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History]
 const day=(t:string|number)=>new Date(new Date(t).getTime()+19800000).toISOString().slice(0,10)
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
@@ -120,7 +125,7 @@ const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
 function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
- const [page,change]=useState(owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
+ const [page,change]=useState(owner&&reportDate?9:owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
  const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
  const [period,setPeriod]=useState(7)
  const today=day(Date.now())
@@ -186,7 +191,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <svg viewBox="0 0 32 120" preserveAspectRatio="none"><rect x="1" width="30" y={117-110*counts[i]/max} height={counts[i]?3+110*counts[i]/max:0} rx="3" fill={d===today?'#763a28':'#ffba25'}/></svg>
  <small>{period===7?format(d,{weekday:'short'}):i%Math.ceil(period/7)===0?d.slice(-2):' '}</small></button>)}</div></section>
  const metrics=(list:Row[])=><div className="metrics">{[
- {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
+ {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:page===0?money(ledger(historyRows,[today],[]).revenue):amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
  {label:'Payment due',value:amount(list.filter(r=>r.receipt.paymentStatus==='unpaid')),icon:Wallet},
  {label:'Cake orders',value:list.filter(r=>cake(r.receipt)).length,icon:CakeSlice}
  ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
@@ -224,9 +229,9 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
- <div className="pair">{chart}<section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
+ <div className="pair">{chart}<PaymentPie rows={historyRows} today={today}/></div><section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
  {next.slice(0,3).map(({receipt:o})=><button className="booking" key={o.id} onClick={()=>{choose(day(o.pickup!));go(2)}}><CakeSlice/><div><b>{itemName(o.items.find(i=>i.grams)!)}</b><p>{date(o.pickup!)} · {code(o)}</p></div></button>)}
- {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section></div>
+ {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section>
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
  {(page===1||owner&&page===3)&&<>
  {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Open an order and mark it paid only after collecting payment at the counter.</p></>}
@@ -236,6 +241,9 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <button className="link" onClick={()=>go(page)}>Reset</button></div>{table(filtered)}</section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
+ {owner&&page===8&&<Customers rows={historyRows}/>}
+ {owner&&page===9&&<Reports initial={reportDate} rows={historyRows} today={today}/>}
+ {owner&&page===10&&<Activity token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
@@ -476,6 +484,7 @@ function Staff({token}:{token:string}){
  <div className="between"><h2>Account logins{loaded?' ('+members.length+')':''}</h2>
  <button className="link" disabled={busy} onClick={()=>update('list')}>Refresh</button></div>
  <p>Sign in with the username shown below. Passwords stay private.</p>
+ {loaded&&members.filter(m=>m.role==='owner').length===1&&<p className="hint">Only one owner has access. A second trusted owner can reset your password if you get locked out.</p>}
  {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
  {members.map(m=>{
  const name=m.username

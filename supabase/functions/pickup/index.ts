@@ -14,6 +14,16 @@ async function rpc(name:string,data:object){
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{headers})
+ if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='daily'){
+  const token=Deno.env.get('SOFTYEN_DAILY_TOKEN')
+  if(!token||token.length<32||req.headers.get('authorization')!=='Bearer '+token)return reply(403,{})
+  const devices=await rpc('daily_owner_targets',{})
+  if(devices.length)await ensureKeys(rpc)
+  const day=new Date(Date.now()+19800000-86400000).toISOString().slice(0,10)
+  const results=await Promise.allSettled(devices.map((device:Parameters<typeof deliver>[0])=>deliver(device,'summary-'+day,rpc)))
+  const failed=results.filter(r=>r.status==='rejected'||r.value>=300).length
+  return reply(failed?502:200,{failed})
+ }
  const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
  if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='measure'){
   if(req.headers.get('origin')!==headers['Access-Control-Allow-Origin']||Number(req.headers.get('content-length'))>1024)return reply(400,{})

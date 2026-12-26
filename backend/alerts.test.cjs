@@ -48,3 +48,11 @@ test('only the order desk gets browser delivery receipts and order actions',asyn
  assert.deepEqual(messages.map(m=>m.type),['push-confirmed','orders-changed','open-orders'])
  assert.equal(opened.length,0)
 })
+
+test('daily summary links to the report without exposing revenue',async()=>{
+ const {notes,push,click,opened}=setup()
+ await push({id:'summary-2026-12-26'})
+ assert.equal(notes[0].body,'Your report for 2026-12-26 is ready. Tap to review collections.')
+ await click()
+ assert.deepEqual(opened,['/admin/#report-2026-12-26'])
+})
