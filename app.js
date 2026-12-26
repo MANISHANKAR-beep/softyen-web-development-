@@ -85,7 +85,7 @@ dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button cl
 '<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><fieldset class="pickup-options"><legend>Pay at pickup</legend><label class="payopt"><input type="radio" name="pm" value="cash" checked><span>Cash<small>Pay at the counter</small></span></label><label class="payopt"><input type="radio" name="pm" value="upi"><span>UPI<small>Scan the QR code at the shop</small></span></label><label class="payopt"><input type="radio" name="pm" value="card"><span>Card<small>Tap or insert your credit or debit card</small></span></label></fieldset><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
 document.body.appendChild(dr);
 function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
-function openCart(o){if(pending&&count())return;dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){step(1);$("#cx").focus()}}
+function openCart(o){if(pending&&count())return;dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){if(window.showShopHours)window.showShopHours();step(1);$("#cx").focus()}}
 fab.addEventListener("click",function(){openCart(true)});veil.addEventListener("click",function(){openCart(false)});$("#cx").addEventListener("click",function(){openCart(false)});$("#cx2").addEventListener("click",function(){openCart(false)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")openCart(false)});
 $("#cclear").addEventListener("click",function(){cart={};save();$("#cnote").value="";sync()});
@@ -139,7 +139,7 @@ if(checkoutEnabled){
       var key=sessionStorage.getItem(storageKey)||crypto.randomUUID();
       sessionStorage.setItem(storageKey,key);
       var response=await fetch(checkoutEnabled.content,{method:'POST',headers:{...(checkoutEnabled.dataset.key?{apikey:checkoutEnabled.dataset.key}:{}),'Content-Type':'application/json','Idempotency-Key':key,'X-Softyen-Mode':'pickup',...(window.softyenMetrics?window.softyenMetrics.visitHeader():{})},body:body,signal:AbortSignal.timeout(20000)});
-      if(response.status===400||response.status===409){
+      if([400,403,406,409,423,429].includes(response.status)){
         feedback.textContent=(await response.json()).message||'Check your order details.';return;
       }
       if(!response.ok)throw Error();

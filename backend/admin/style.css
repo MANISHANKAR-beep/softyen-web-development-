@@ -60,3 +60,14 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .collection button{min-height:42px;padding:9px 16px}
 .payMethod{font-size:13px;display:inline-block;margin-top:5px}
 @media(max-width:800px){.collection label{flex-wrap:wrap}.grid:not(.labels) .payMethod{display:block}}
+
+.orderState,.orderHours,.ordering h3,.orderGuard{display:flex;align-items:center;gap:14px}
+.orderState{background:#fff5db;border-radius:14px;padding:18px;justify-content:space-between;flex-wrap:wrap;margin:16px 0 24px}
+.orderState p{margin:3px 0 0}
+.orderState button,.orderHours button{padding:12px 18px}
+.orderHours{align-items:end;flex-wrap:wrap;margin:14px 0}
+.orderHours label{display:grid;gap:5px;flex:1;min-width:120px;font-size:14px}
+.orderHours button{background:#43251a;color:white}
+.ordering button:disabled{opacity:.52;cursor:default}
+.orderGuard{border-top:1px solid #eee2d4;padding-top:16px;font-size:13px;color:#346053}
+.ordering [role=status]:not(:empty){margin-top:14px;font-weight:600}

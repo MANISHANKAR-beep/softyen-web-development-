@@ -1,3 +1,4 @@
+import {Ordering} from "./ordering"
 import "../../data.js"
 import {Analytics} from "./analytics"
 import {refreshWorker, AlertPreference} from './alerts'
@@ -238,6 +239,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
+ {owner&&page===7&&<Ordering token={token}/>}
  {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
  {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
  <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>

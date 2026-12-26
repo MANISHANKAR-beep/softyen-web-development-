@@ -1,0 +1,36 @@
+const {PGlite}=require('@electric-sql/pglite')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+;(async()=>{
+ const db=new PGlite()
+ await db.exec(`create role anon;create role service_role;create role authenticated;create schema auth;
+ create function auth.uid() returns uuid language sql as $$select '10000000-0000-4000-8000-000000000000'::uuid$$;
+ create table auth.users(id uuid primary key,deleted_at timestamptz,email_confirmed_at timestamptz,banned_until timestamptz);
+ insert into auth.users values(auth.uid(),null,now(),null);`)
+ await db.exec(fs.readFileSync('schema.sql','utf8'))
+ await db.exec(fs.readFileSync('dashboard.sql','utf8'))
+ await db.exec(fs.readFileSync('ordering.sql','utf8'))
+ await db.exec("insert into softyen.admin_roles values(auth.uid(),'staff')")
+ const save=(version,paused,a='11:00',b='22:00')=>db.query('select public.save_ordering($1,$2,$3,$4)',[version,paused,a,b])
+ const insert=(pickup=null)=>db.query('insert into softyen.orders values(gen_random_uuid(),gen_random_uuid()::text,\'x\',$1,now())',[JSON.stringify({phone:'test',totalPaise:45000,pickup})])
+ await assert.rejects(save(0,true),{code:'42501'})
+ await db.exec("update softyen.admin_roles set access_role='owner'")
+ await save(0,true)
+ await assert.rejects(insert(),{code:'PT423'})
+ await assert.rejects(save(0,false),{code:'PT409'})
+ const result=await db.query("select softyen.in_hours('23:00','18:00','02:00') a, softyen.in_hours('02:00','18:00','02:00') b,softyen.in_hours('09:00','09:00','22:00') c")
+ assert.deepEqual(result.rows[0],{a:true,b:false,c:true})
+ const clock=(await db.query("select extract(hour from clock_timestamp() at time zone 'Asia/Kolkata')::int as hour")).rows[0].hour
+ const at=n=>String((clock+n+24)%24).padStart(2,'0')+':00'
+ await save(1,false,at(3),at(4))
+ await assert.rejects(insert(),{code:'PT403'})
+ await save(2,false,at(-1),at(3))
+ await assert.rejects(insert('2030-01-01T'+at(5)+':00+05:30'),{code:'PT406'})
+ for(let i=0;i<8;i++)await insert()
+ await assert.rejects(insert(),{code:'PT429'})
+ await db.exec('set role anon')
+ await db.query('select public.ordering_status()')
+ await assert.rejects(save(3,true),{code:'42501'})
+ await db.close()
+ console.log('Ordering checks passed')
+})().catch(e=>{console.error(e.message,e.position);process.exit(1)})

@@ -59,3 +59,31 @@ async function start(){
   storefrontReady=true;
 }
 start()
+
+// Display current policy when the cart opens. The database checks it again on insert.
+window.showShopHours=async function(){
+  const proceed=document.querySelector('#cpay')
+  let note=document.querySelector('#order-hours')
+  if(!note){
+    note=document.createElement('p')
+    note.id='order-hours'
+    note.setAttribute('role','status')
+    document.querySelector('#step1 header').after(note)
+  }
+  const format=value=>{
+    const [hour,minute]=value.split(':')
+    return (+hour%12||12)+':'+minute+(+hour<12?' AM':' PM')
+  }
+  try{
+    const res=await fetch(process.env.SOFTYEN_URL+'/rest/v1/rpc/ordering_status',{
+      method:'POST',headers:{apikey:process.env.SOFTYEN_KEY,'Content-Type':'application/json'},
+      body:'{}',cache:'no-store',signal:AbortSignal.timeout(4500)})
+    if(!res.ok)throw Error()
+    const policy=await res.json()
+    note.textContent=(policy.paused?'Orders paused. ':policy.open?'Pickup hours · ':'Ordering closed. ')+format(policy.opens)+' – '+format(policy.closes)+' IST'
+    proceed.disabled=!policy.open
+  }catch{
+    note.textContent='Shop hours will be checked when you place your order.'
+    proceed.disabled=false
+  }
+}

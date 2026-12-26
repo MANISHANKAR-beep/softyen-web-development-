@@ -490,3 +490,6 @@ input.invalid{border-color:var(--cherry)}
 
 .hero-copy .hero-takeaway{display:flex;align-items:center;gap:.5rem;width:fit-content;margin:.65rem auto;padding:.36rem 1rem;border:2px solid #502218;border-radius:2rem;background:#502218;color:#fff4d7;font-size:clamp(.85rem,1.4vw,1rem);font-weight:900;letter-spacing:.06em;text-transform:uppercase}
 .hero-takeaway svg{color:#ffc13a}
+
+#order-hours{margin:0 0 .4rem;padding:.55rem .7rem;border-radius:10px;background:#fff0c6;color:#512a1b;font-weight:800;font-size:.92rem}
+#cpay:disabled{opacity:.55;cursor:not-allowed}

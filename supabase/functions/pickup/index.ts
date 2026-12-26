@@ -79,7 +79,11 @@ Deno.serve(async req=>{
  }catch(e){
   if(e instanceof ConflictException||e===409)return reply(409,{message:'Order or prices changed. Refresh and check your cart.'})
   if(e instanceof BadRequestException)return reply(400,{message:e.message})
-  if(e===422||e===429)return reply(e,{})
+  if(e===423)return reply(423,{message:'Online orders are paused. Please try again later.'})
+  if(e===403)return reply(403,{message:'Online ordering is closed. Please order during shop hours.'})
+  if(e===406)return reply(406,{message:'Choose a pickup time during shop hours.'})
+  if(e===429)return reply(429,{message:'Several orders were placed recently. Please wait before trying again.'})
+  if(e===422)return reply(422,{})
   return reply(503,{})
  }
 })
