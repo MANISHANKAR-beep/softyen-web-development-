@@ -109,7 +109,7 @@ if(checkoutEnabled){
   feedback.setAttribute('role','status');
   var pending=false;
   function resetPayment(){
-    feedback.textContent=livePickup?'Pay when you collect your order. You can switch methods at the counter.':'Pay at pickup. This test order will appear in the preview dashboard only.';
+    feedback.textContent=livePickup?'Takeaway only. Pay at our Sowcarpet shop when you collect your order.':'Pay at pickup. This test order will appear in the preview dashboard only.';
     submit.hidden=false; $('#cback').hidden=false;
   }
   resetPayment();
@@ -229,7 +229,7 @@ if(mroot){
   $("#search").addEventListener("input",function(e){q=e.target.value.trim().toLowerCase();draw()});
   draw();
 }
-/* site-wide creative food backdrop, parallax, confetti & scroll reveals */
+/* site-wide creative food backdrop and confetti */
 var mq=$("#marq"),hero=$(".hero"),banner=hero||$(".pagehead");
 if(banner){
   var ART={
@@ -300,12 +300,6 @@ if(banner){
   });
 
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
-    var raf=0;
-    addEventListener("scroll",function(){
-      if(raf)return;
-      raf=requestAnimationFrame(function(){raf=0;bg.style.setProperty("--sy",scrollY+"px")});
-    },{passive:true});
-
     var lcard=hero?$(".logo-card",hero):null;
     if(matchMedia("(pointer: fine)").matches){
       banner.addEventListener("mousemove",function(e){
@@ -328,13 +322,7 @@ if(banner){
       });
     }
 
-    var revs=$$(".sec-head, .pick, .gal img, .strip, .crave-card, .card, .ptable");
-    if("IntersectionObserver" in window){
-      var io=new IntersectionObserver(function(es){
-        es.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}});
-      },{threshold:0.08});
-      revs.forEach(function(el,idx){el.classList.add("reveal");el.style.setProperty("--rvd",(idx%4)*60+"ms");io.observe(el)});
-    }
+
   }
 }
 if(mq){var all=[];MENU.forEach(function(g){g.items.forEach(function(it){all.push([it[0],it[1],g.id])})});

@@ -1,3 +1,44 @@
+let storefrontReady=false;
+// One automatic scroll per storefront page in this tab.
+(function(){
+  var motion=matchMedia("(prefers-reduced-motion: reduce)");
+  var key="softyen:auto-scroll-v3:"+ (location.pathname.split("/").pop()||"index.html");
+  if(motion.matches || location.hash || scrollY || document.activeElement!==document.body)return;
+  try{if(sessionStorage.getItem(key))return}catch(e){}
+  var events=["wheel","touchstart","pointerdown","keydown","focusin","pagehide","hashchange"];
+  var frame,started=false;
+  function stop(){
+    cancelAnimationFrame(frame);
+    events.forEach(function(type){removeEventListener(type,stop,true)});
+    document.removeEventListener("visibilitychange",visibility);
+  }
+  function visibility(){
+    if(started)return stop();
+    if(!document.hidden)begin();
+  }
+  function begin(){
+    if(scrollY || location.hash || motion.matches || document.hidden)return stop();
+    started=true;
+    try{sessionStorage.setItem(key,"1")}catch(e){}
+    var previous=performance.now(),position=0;
+    function move(now){
+      if(motion.matches || location.hash)return stop();
+      // Menu and cake content can expand the document after the first paint.
+      var bottom=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+      var speed=Math.min(160,Math.max(95,innerHeight*.16));
+      var elapsed=Math.max(0,Math.min(100,now-previous));
+      previous=now;
+      position=Math.min(bottom,position+elapsed*speed/1000);
+      window.scrollTo({top:position,behavior:"instant"});
+      if(storefrontReady && position>=bottom)return stop();
+      frame=requestAnimationFrame(move);
+    }
+    frame=requestAnimationFrame(move);
+  }
+  events.forEach(function(type){addEventListener(type,stop,{capture:true,passive:true})});
+  document.addEventListener("visibilitychange",visibility);
+  visibility();
+})();
 import {renderCatalog} from './menu'
 import {measure,visitHeader} from './visits'
 window.softyenMetrics={measure,visitHeader}
@@ -15,5 +56,6 @@ async function start(){
     document.body.prepend('Showing the saved menu. Prices and availability will be checked at checkout.')
   }
   require('../app.js')
+  storefrontReady=true;
 }
 start()
