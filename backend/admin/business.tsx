@@ -10,9 +10,9 @@ const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkat
 const code=(s:string)=>'#'+s.slice(0,6).toUpperCase()
 const colors:Record<string,string>={cash:'#ffb51b',upi:'#168678',card:'#844733',other:'#888'}
 const keys=['cash','upi','card','other']
-export function PaymentPie({rows,today}:{rows:Rows,today:string}){
+export function PaymentPie({rows,today,current}:{rows:Rows,today:string,current:ReturnType<typeof ledger>}){
  const [days,set]=useState(1)
- const data=ledger(rows,range(shift(today,1-days),today),[])
+ const data=days===1?current:ledger(rows,range(shift(today,1-days),today),[])
  let angle=0
  const parts=keys.filter(k=>k!=='other'||data.byMethod.has(k)).map(k=>{
   const value=data.byMethod.get(k)?.amount||0

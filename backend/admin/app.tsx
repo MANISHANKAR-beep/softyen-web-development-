@@ -1,4 +1,4 @@
-import {ledger} from './report'
+import {ledger,ist as day,shift} from './report'
 import {PaymentPie,Customers,Reports,Activity} from './business'
 import {ContactRound,FileSpreadsheet,History} from 'lucide-react'
 import {Ordering} from "./ordering"
@@ -6,7 +6,7 @@ import "../../data.js"
 import {Analytics} from "./analytics"
 import {refreshWorker, AlertPreference} from './alerts'
 import {createAccount,team,url,dashboard,collectPayment,manageOrder,signInAccount,logout} from './live'
-import {useState,useEffect} from 'react'
+import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
 type Order={pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
@@ -116,7 +116,6 @@ function App(){
 }
 const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings','Customers','Reports','Activity']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History]
-const day=(t:string|number)=>new Date(new Date(t).getTime()+19800000).toISOString().slice(0,10)
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
@@ -143,7 +142,8 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const [notice,notify]=useState('')
  const [saving,lock]=useState(false)
  const [sample,setSample]=useState<Record<string,Order>>({})
- const historyRows=url?source:source.map(r=>({...r,receipt:sample[r.receipt.id]||r.receipt}))
+ const historyRows=useMemo(()=>url?source:source.map(r=>({...r,receipt:sample[r.receipt.id]||r.receipt})),[source,sample])
+ const todayPayments=useMemo(()=>owner&&page===0?ledger(historyRows,[today],[]):null,[owner,page,historyRows,today])
  const rows=historyRows.filter(r=>r.receipt.status!=='deleted'&&r.receipt.status!=='cancelled')
  async function act(o:Order,operation:'cancel'|'delete'|'restore'){
   const verb={cancel:'Cancel',delete:'Delete',restore:'Restore'}[operation]
@@ -181,17 +181,25 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const filtered=candidates.filter(({receipt:o,created_at})=>
  (!when||day(created_at)===when)&&(archive||filter==='All'||(filter==='Cakes'&&cake(o))||(filter==='Paid'&&paid(o))||(filter==='Unpaid'&&o.paymentStatus==='unpaid'))&&
  [o.phone,owner?o.name:'',o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,'')))
- const range=Array.from({length:period},(_,i)=>day(Date.now()-(period-i-1)*86400000))
- const recent=rows.filter(r=>range.includes(day(r.created_at)))
- const counts=range.map(d=>recent.filter(r=>day(r.created_at)===d).length)
+ const range=Array.from({length:period},(_,i)=>shift(today,i+1-period))
+ const dailyCounts=new Map(range.map(d=>[d,0]))
+ let recentCount=0,recentValue=0
+ if(owner&&page===0)for(const r of rows){
+  const d=day(r.created_at)
+  if(!dailyCounts.has(d))continue
+  dailyCounts.set(d,dailyCounts.get(d)!+1)
+  recentCount++
+  recentValue+=r.receipt.totalPaise
+ }
+ const counts=Array.from(dailyCounts.values())
  const max=Math.max(4,...counts)
  const chart=<section><div className="between"><h2>Order activity</h2><select aria-label="Chart period" value={period} onChange={e=>setPeriod(+e.target.value)}>{[7,14,30].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></div>
- <p>{recent.length} orders · {amount(recent)} order value</p>
+ <p>{recentCount} orders · {money(recentValue)} order value</p>
  <div className="bars">{range.map((d,i)=><button key={d} onClick={()=>{go(1);pick(d)}} title={format(d)+' · '+counts[i]+' orders'} aria-label={format(d)+' '+counts[i]+' orders'}>
  <svg viewBox="0 0 32 120" preserveAspectRatio="none"><rect x="1" width="30" y={117-110*counts[i]/max} height={counts[i]?3+110*counts[i]/max:0} rx="3" fill={d===today?'#763a28':'#ffba25'}/></svg>
  <small>{period===7?format(d,{weekday:'short'}):i%Math.ceil(period/7)===0?d.slice(-2):' '}</small></button>)}</div></section>
  const metrics=(list:Row[])=><div className="metrics">{[
- {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:page===0?money(ledger(historyRows,[today],[]).revenue):amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
+ {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:todayPayments?money(todayPayments.revenue):amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
  {label:'Payment due',value:amount(list.filter(r=>r.receipt.paymentStatus==='unpaid')),icon:Wallet},
  {label:'Cake orders',value:list.filter(r=>cake(r.receipt)).length,icon:CakeSlice}
  ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
@@ -229,7 +237,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
- <div className="pair">{chart}<PaymentPie rows={historyRows} today={today}/></div><section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
+ <div className="pair">{chart}{todayPayments&&<PaymentPie rows={historyRows} today={today} current={todayPayments}/>}</div><section><div className="between"><h2>Upcoming cakes</h2><button className="link" aria-label="Cake calendar" onClick={()=>go(2)}><ArrowRight/></button></div>
  {next.slice(0,3).map(({receipt:o})=><button className="booking" key={o.id} onClick={()=>{choose(day(o.pickup!));go(2)}}><CakeSlice/><div><b>{itemName(o.items.find(i=>i.grams)!)}</b><p>{date(o.pickup!)} · {code(o)}</p></div></button>)}
  {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section>
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
