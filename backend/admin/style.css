@@ -105,3 +105,10 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 }
 .auth .recovery{margin-top:1rem;font-size:.92rem;text-align:left;line-height:1.5}
 .auth .recovery summary{cursor:pointer;font-weight:700}
+.buyerStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
+.buyerStats>div{background:#fff4db;border-radius:12px;padding:14px;font-size:14px;color:#613623}
+.buyerStats strong{display:block;font-size:21px;margin-top:6px;overflow-wrap:anywhere}
+.projection>div{display:grid;grid-template-columns:104px 1fr auto;align-items:center;gap:12px;margin:14px 0;font-size:14px}
+.projection meter{width:100%;min-width:0;height:18px}
+.projection meter::-webkit-meter-optimum-value{background:#168678}
+@media print{.projection,.closeInfo{display:none}}

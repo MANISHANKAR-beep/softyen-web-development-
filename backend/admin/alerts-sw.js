@@ -17,9 +17,14 @@ self.addEventListener('push', event => {
     const check = payload?.id === 'test'
     if(/^summary-\d{4}-\d{2}-\d{2}$/.test(payload?.id)){
       const day=payload.id.slice(8)
-      await self.registration.showNotification('Softyen · Daily sales report',{
-        body:'Your report for '+day+' is ready. Tap to review collections.',
-        tag:payload.id,icon:'/admin/icon.png',data:{day}
+      const close=new Date(day)
+      const weekly=close.getUTCDay()===0
+      const monthly=new Date(+close+86400000).getUTCDate()===1
+      const period=monthly?'monthly':weekly?'weekly':'daily'
+      const label=weekly&&monthly?'Weekly and monthly':monthly?'Monthly':weekly?'Weekly':'Daily'
+      await self.registration.showNotification('Softyen · '+label+' sales report'+(weekly&&monthly?'s':''),{
+        body:period==='daily'?'Your report for '+day+' is ready. Tap to review collections.':'Reports through '+day+' are ready. Tap to review.',
+        tag:payload.id,icon:'/admin/icon.png',data:{day,period}
       })
       return
     }
@@ -43,7 +48,7 @@ self.addEventListener('notificationclick', event => {
   event.notification.close()
   event.waitUntil((async () => {
     const day=event.notification.data?.day
-    if(day)return self.clients.openWindow('/admin/#report-'+day)
+    if(day)return self.clients.openWindow('/admin/#report-'+day+(['weekly','monthly'].includes(event.notification.data.period)?'-'+event.notification.data.period:''))
     const orders = !event.notification.data?.check
     const [desk] = await desks()
     if (desk) {

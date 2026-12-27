@@ -14,7 +14,8 @@ type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
 const cake=(o:Order)=>o.items.some(i=>i.grams)
-const reportDate=location.hash.match(/^#report-(\d{4}-\d{2}-\d{2})$/)?.[1]
+const reportLink=location.hash.match(/^#report-(\d{4}-\d{2}-\d{2})(?:-(weekly|monthly))?$/)
+const reportDate=reportLink?.[1]
 const openedFromOrder=url && location.hash==='#orders'
 const initial=url?'':location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
@@ -250,7 +251,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
  {owner&&page===8&&<Customers rows={historyRows}/>}
- {owner&&page===9&&<Reports initial={reportDate} rows={historyRows} today={today}/>}
+ {owner&&page===9&&<Reports frequency={reportLink?.[2]} initial={reportDate} rows={historyRows} today={today}/>}
  {owner&&page===10&&<Activity token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}

@@ -56,3 +56,13 @@ test('daily summary links to the report without exposing revenue',async()=>{
  await click()
  assert.deepEqual(opened,['/admin/#report-2026-12-26'])
 })
+
+test('Sunday, month end and combined close use one private report link',async()=>{
+ for(const [day,period] of [['2026-12-27','weekly'],['2026-12-31','monthly'],['2026-05-31','monthly']]){
+  const {notes,push,click,opened}=setup()
+  await push({id:'summary-'+day})
+  assert.equal(notes.length,1)
+  await click()
+  assert.deepEqual(opened,['/admin/#report-'+day+'-'+period])
+ }
+})

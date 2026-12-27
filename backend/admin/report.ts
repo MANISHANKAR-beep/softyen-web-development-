@@ -66,3 +66,51 @@ export function ledger(rows:OrderRow[],dates:string[],catalog:string[]){
     cancelCount,missingDates,returning,fresh:customers.size-returning}
 }
 export type Ledger=ReturnType<typeof ledger>
+
+// Use full days only. Weight the most recent matching weekdays more heavily.
+export function outlook(rows:OrderRow[],today:string){
+ const totals=new Map<string,number>()
+ let first=today
+ for(const {receipt:o,created_at} of rows){
+  if(o.status!=='confirmed'||o.paymentStatus!=='paid')continue
+  const d=ist(o.paidAt||created_at)
+  if(d>=today)continue
+  if(d<first)first=d
+  totals.set(d,(totals.get(d)||0)+o.totalPaise)
+ }
+ const weeks=Math.min(8,Math.floor((Date.parse(today)-Date.parse(first))/604800000))
+ const days=Array.from({length:7},(_,i)=>{
+  const date=shift(today,i+1)
+  let sum=0,weight=0,active=0
+  for(let w=1;w<=weeks;w++){
+   const value=totals.get(shift(date,-7*(i===6?w+1:w)))||0
+   sum+=value*(weeks+1-w)
+   weight+=weeks+1-w
+   if(value)active++
+  }
+  return {date,value:weight?Math.round(sum/weight):0,active}
+ })
+ return {weeks,days,ready:weeks>=4&&days.every(d=>d.active>=2)}
+}
+
+export function purchasing(rows:OrderRow[],start:string,end:string){
+ const priorBuyers=new Set<string>(),buyers=new Set<string>(),units=new Map<string,number>()
+ let collected=0,orders=0,repeatRevenue=0
+ const paid=rows.filter(({receipt:o})=>o.status==='confirmed'&&o.paymentStatus==='paid')
+ for(const {receipt:o,created_at} of paid){
+  const d=ist(o.paidAt||created_at)
+  if(o.phone&&d<start)priorBuyers.add(o.phone)
+ }
+ for(const {receipt:o,created_at} of paid){
+  const d=ist(o.paidAt||created_at)
+  if(d<start||d>end)continue
+  orders++
+  collected+=o.totalPaise
+  if(o.phone)buyers.add(o.phone)
+  if(priorBuyers.has(o.phone))repeatRevenue+=o.totalPaise
+  for(const item of o.items)units.set(item.id,(units.get(item.id)||0)+item.quantity)
+ }
+ const returning=[...buyers].filter(phone=>priorBuyers.has(phone)).length
+ return {buyers:buyers.size,returning,repeatRevenue,average:orders?Math.round(collected/orders):0,
+  products:[...units].sort((a,b)=>b[1]-a[1]).slice(0,3)}
+}
