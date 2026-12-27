@@ -12,10 +12,10 @@ export function setup({ITEMS,addItem,openCart,esc,checkoutEnabled}){
  modal.innerHTML=`<header><h2 id="myTitle">My Softyen</h2><button aria-label="Close">×</button></header>
  <p>Saved on this browser only. Anyone using this device can see these details.</p>
  <div id="savedList"></div>
- <details><summary>Birthday <small>Optional</small></summary>
- <p>Save the day and month on this device. No year needed.</p>
- <form><select aria-label="Month" required><option value="">Month</option>${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')}</select>
- <input aria-label="Day" type="number" min="1" max="31" placeholder="Day" required><button>Save</button><button type="button">Remove</button></form></details>
+ <details><summary>Date of birth <small>Optional</small></summary>
+ <p>Enter your day, month and year. Saved only in this browser.</p>
+ <form><input aria-label="Day" type="number" min="1" max="31" placeholder="Day" required><select aria-label="Month" required><option value="">Month</option>${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')}</select>
+ <input aria-label="Year" placeholder="YYYY" inputmode="numeric" type="text" pattern="[0-9]{4}" maxlength="4" required><button>Save</button><button type="button">Remove</button></form></details>
  <details><summary>Shop updates</summary><p>Get occasional notifications about new flavours and cakes. Turn them off here anytime.</p><button id="news">Enable notifications</button><p role="status"></p></details>
  <button id="clearSaved">Clear saved details</button><p role="status" id="savedStatus"></p>`
  document.body.append(modal)
@@ -26,7 +26,7 @@ export function setup({ITEMS,addItem,openCart,esc,checkoutEnabled}){
  trigger.title='My Softyen'
  trigger.textContent='♥'
  document.querySelector('#themebtn').before(trigger)
- const form=get('form'),month=get('select'),day=get('input')
+ const form=get('form'),month=get('select'),day=get('input'),year=get('[aria-label=Year]')
  function write(){
   try{localStorage.setItem(key,JSON.stringify(saved));return true}
   catch{status.textContent='Device storage unavailable. Changes last only on this page.';return false}
@@ -34,16 +34,26 @@ export function setup({ITEMS,addItem,openCart,esc,checkoutEnabled}){
  function birthday(){
   month.value=saved.month||''
   day.value=saved.day||''
-  get('summary small').textContent=saved.day?saved.day+' '+month.selectedOptions[0].text:'Optional'
+  year.value=saved.year||''
+  day.setCustomValidity('')
+  get('summary small').textContent=saved.day?saved.day+' '+month.selectedOptions[0].text+' '+(saved.year||''):'Optional'
  }
  form.onsubmit=e=>{
   e.preventDefault()
-  if(+day.value>new Date(2000,+month.value,0).getDate()){day.setCustomValidity('Choose a valid day for this month.');day.reportValidity();return}
+  const dob=new Date(0)
+  dob.setHours(0,0,0,0)
+  dob.setFullYear(+year.value,+month.value-1,+day.value)
+  if(!+year.value||dob.getMonth()!==+month.value-1||dob>new Date()){
+   day.setCustomValidity('Enter a valid date of birth, no later than today.')
+   day.reportValidity()
+   return
+  }
+  saved.year=year.value
   saved.month=month.value;saved.day=day.value;birthday()
-  if(write())status.textContent='Birthday saved.'
+  if(write())status.textContent='Date of birth saved.'
  }
  form.oninput=()=>day.setCustomValidity('')
- get('form button[type=button]').onclick=()=>{delete saved.month;delete saved.day;birthday();day.setCustomValidity('');if(write())status.textContent='Birthday removed.'}
+ get('form button[type=button]').onclick=()=>{delete saved.year;delete saved.month;delete saved.day;birthday();day.setCustomValidity('');if(write())status.textContent='Date of birth removed.'}
  const cakes=new Map()
  for(const c of window.CAKES)for(const [name] of c.items)cakes.set(c.id+'|'+name,name)
  const cakeLink=id=>'<a href="cakes.html?flavour='+encodeURIComponent(id)+'#b-cat">Choose cake & pickup</a>'
