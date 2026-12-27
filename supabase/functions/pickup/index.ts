@@ -20,7 +20,7 @@ Deno.serve(async req=>{
   const devices=await rpc('daily_owner_targets',{})
   if(devices.length)await ensureKeys(rpc)
   if(req.headers.get("x-dry-run")==="1")return reply(200,{targets:devices.length})
-  const day=new Date(Date.now()+19800000-86400000).toISOString().slice(0,10)
+  const day=new Date(Date.now()+19800000).toISOString().slice(0,10)
   const results=await Promise.allSettled(devices.map((device:Parameters<typeof deliver>[0])=>deliver(device,'summary-'+day,rpc)))
   const failed=results.filter(r=>r.status==='rejected'||r.value>=300).length
   return reply(failed?502:200,{failed})

@@ -22,9 +22,9 @@ begin
  'order_policy',array(select to_jsonb(p) from softyen.order_policy p)) into doc;
  encrypted:=extensions.pgp_sym_encrypt(doc::text,k,'cipher-algo=aes256,compress-algo=1');
  if extensions.pgp_sym_decrypt(encrypted,k)::jsonb is distinct from doc then raise exception 'Snapshot verification failed'; end if;
- insert into softyen.business_snapshots(day,payload) values(d,encrypted) on conflict(day) do nothing;
+ insert into softyen.business_snapshots(day,payload) values(d,encrypted) on conflict(day) do update set payload=excluded.payload,saved_at=excluded.saved_at;
  delete from softyen.business_snapshots where day<d-6;
 end $$;
 revoke all on function softyen.snapshot_business() from public,anon,authenticated,service_role;
 select softyen.snapshot_business();
-select cron.schedule('softyen-snapshots','45 18 * * *','select softyen.snapshot_business()');
+select cron.schedule('softyen-snapshots','55 16 * * *','select softyen.snapshot_business()');
