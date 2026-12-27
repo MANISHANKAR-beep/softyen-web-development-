@@ -162,3 +162,4 @@
 .an-single b{font-size:18px}
 .an-single i{background:#f4ac10}
 .an-single>div+div i{background:#bdaea4}
+.an-tabs{flex-wrap:wrap;justify-content:flex-start;gap:0 18px}.an-tabs button{white-space:nowrap}.an-tabs[aria-label="Customer tools"] button{padding-inline:10px;border:0;background:none}

@@ -49,11 +49,6 @@ export function Reports({rows,today,initial,frequency}:{frequency?:string,rows:R
  const end=period==='Monthly'?shift(startMonth(shift(start,32)),-1):period==='Weekly'?shift(start,6):start
  const days=range(start,end>today?today:end)
  const data=ledger(rows,days,[])
- const stats=purchasing(rows,start,days.at(-1)!)
- const forecast=outlook(rows,today)
- const peak=Math.max(1,...forecast.days.map(d=>d.value))
- const favourites=stats.products.map(([id,n])=>[id.split('|').at(-1)!,n])
- const insights=[['Customers',stats.buyers],['New',stats.buyers-stats.returning],['Returning',stats.returning],['Returning sales (INR)',stats.repeatRevenue/100],['Average bill (INR)',stats.average/100]]
  const names=['Date (IST)','Orders','Paid orders','Collected','Due','Cancelled']
  const values=(d:typeof data.daily[number])=>[d.orders,d.paid,d.revenue/100,d.due/100,d.cancelled/100]
  const lines=[...data.daily.map((d,i)=>[days[i],...values(d)]),['Total',...values(data)]]
@@ -62,26 +57,18 @@ export function Reports({rows,today,initial,frequency}:{frequency?:string,rows:R
  async function download(){
   fail(false)
   try{
-   const sheet=[[title],['Amounts in INR'],names,...lines,[],['Method','Paid orders','Collected'],...mix,[],...insights,[],['Top items','Units'],...favourites]
+   const sheet=[[title],['Amounts in INR'],names,...lines,[],['Method','Paid orders','Collected'],...mix]
    await writeExcel(sheet.map((row,i)=>row.map(value=>({value,fontWeight:i===2||i===0||row[0]==='Total'||row[0]==='Method'?'bold' as const:undefined}))),{columns:names.map(()=>({width:18}))}).toFile('Softyen-'+period+'-'+start+'.xlsx')
   }catch{fail(true)}
  }
- return <><section className="biz salesSheet"><div className="tools"><select aria-label="Report period" value={period} onChange={e=>set(e.target.value)}>{['Daily','Weekly','Monthly'].map(k=><option key={k}>{k}</option>)}</select>
+ return <section className="biz salesSheet"><div className="tools"><select aria-label="Report period" value={period} onChange={e=>set(e.target.value)}>{['Daily','Weekly','Monthly'].map(k=><option key={k}>{k}</option>)}</select>
  <input aria-label="Report date" type="date" value={day} max={today} min="2000-01-01" onChange={e=>{if(e.target.validity.valid)pick(e.target.value)}}/>
  <button className="primary" onClick={download}><Download/>Excel</button><button onClick={()=>window.print()}><Printer/>Print / Save PDF</button></div>
  <p className="closeInfo">Owner alerts · 10:27 PM IST daily, including weekly reports on Sundays and monthly reports on the last day. Open any period above.</p>
  {error&&<p role="alert">Excel export failed. Please retry.</p>}
  <h2>{title}</h2><p>Amounts in INR. Payments use collection dates. Orders, outstanding amounts and cancellations use order dates. Weeks start Monday.</p>
- <div className="buyerStats">{insights.map(([name,n],i)=><div key={name}>{String(name).replace(' (INR)','')}<strong>{i>=3?money(Number(n)*100):n}</strong></div>)}</div>
- <p>Returning customers paid before this period. Buyers are grouped by phone number.</p>
- {favourites.length>0&&<p><b>Most ordered</b> · {favourites.map(([name,n])=>name+' × '+n).join(' · ')}</p>}
  {[[names,...lines],[['Payment method','Paid orders','Collected'],...mix]].map((table,i)=><div className="reportScroll" key={i}><table><thead><tr>{table[0].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{table.slice(1).map(row=><tr key={row[0]}>{row.map((x,j)=><td key={j}>{x.toLocaleString('en-IN')}</td>)}</tr>)}</tbody></table></div>)}
  </section>
- <section className="projection"><h2>Next 7 days · Website sales</h2>
- {forecast.ready?<><h3>{money(forecast.days.reduce((n,d)=>n+d.value,0))} estimated collections</h3>
- {forecast.days.map(d=><div key={d.date}><span>{new Date(d.date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</span><meter min={0} max={peak} value={d.value} aria-label={d.date}/><b>{money(d.value)}</b></div>)}
- <p>Based on the last {forecast.weeks} complete weeks, giving recent matching weekdays more weight. Excludes today. Holidays and changes in opening hours can affect actual sales.</p></>:<p>Forecast available after four weeks of paid sales with at least two active dates for each weekday.</p>}
- </section></>
 }
 type Entry={actor:string,action:string,created_at:string,order_id:string,amount:number,method:string}
 export function Activity({token}:{token:string}){
@@ -113,4 +100,33 @@ export function ShopNews({token,preview}:{token:string,preview:boolean}){
  <label>Shop announcement<input maxLength={140} value={message} disabled={busy} placeholder="Our new mango softy is here!" onChange={e=>{edit(e.target.value);say('')}}/></label>
  <div className="between"><small>{message.length}/140</small><button className="primary" disabled={busy||!message.trim()} onClick={send}>{preview?'Simulate notification':busy?'Sending…':'Send update'}</button></div>
  <p role="status">{info}</p></section>
+}
+
+export function Behaviour({rows,days}:{rows:OrderRow[],days:string[]}){
+ const stats=purchasing(rows,days[0],days.at(-1)!)
+ const favourites=stats.products.map(([id,n])=>[id.split('|').at(-1)!,n])
+ const insights=[['Customers',stats.buyers],['New',stats.buyers-stats.returning],['Returning',stats.returning],['Returning sales (INR)',stats.repeatRevenue/100],['Average bill (INR)',stats.average/100]]
+
+ async function download(){
+  const sheet=[['Website purchases',days[0],days.at(-1)!],...insights,[],['Top items','Units'],...favourites]
+  await writeExcel(sheet.map(row=>row.map(value=>({value}))),{columns:[{width:36},{width:18},{width:18}]}).toFile('Customers-'+days[0]+'.xlsx')
+ }
+ return <section className="an-panel">
+ <div className="an-between"><h2>Customer Behaviour</h2><button className="an-action" onClick={()=>download().catch(()=>alert('Export failed. Please retry.'))}>Excel <Download/></button></div>
+ <div className="buyerStats">{insights.map(([name,n],i)=><div key={name}>{String(name).replace(' (INR)','')}<strong>{i>=3?money(Number(n)*100):n}</strong></div>)}</div>
+ <p>Based on paid website orders. Returning customers paid before this period. Buyers are grouped by phone number.</p>
+ {favourites.length>0&&<p><b>Most ordered</b> · {favourites.map(([name,n])=>name+' × '+n).join(' · ')}</p>}
+
+ {stats.buyers>0&&<><h3>Returning customers · {Math.round(100*stats.returning/stats.buyers)}%</h3>
+ <progress aria-label="Returning customer share" value={stats.returning} max={stats.buyers} style={{width:'100%',accentColor:'#168678'}}/></>}
+ </section>
+}
+export function Forecast({rows,today}:{rows:OrderRow[],today:string}){
+ const forecast=outlook(rows,today)
+ const peak=Math.max(1,...forecast.days.map(d=>d.value))
+ return  <section className="projection"><h2>Next 7 days · Website sales</h2>
+ {forecast.ready?<><h3>{money(forecast.days.reduce((n,d)=>n+d.value,0))} estimated collections</h3>
+ {forecast.days.map(d=><div key={d.date}><span>{new Date(d.date).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</span><meter min={0} max={peak} value={d.value} aria-label={d.date}/><b>{money(d.value)}</b></div>)}
+ <p>Based on the last {forecast.weeks} complete weeks, giving recent matching weekdays more weight. Excludes today. Holidays and changes in opening hours can affect actual sales.</p></>:<p>Forecast available after four weeks of paid sales with at least two active dates for each weekday.</p>}
+ </section>
 }

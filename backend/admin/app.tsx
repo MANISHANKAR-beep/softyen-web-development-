@@ -250,14 +250,14 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <button className="link" onClick={()=>go(page)}>Reset</button></div>{table(filtered)}</section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
- {owner&&page===8&&<Customers rows={historyRows}/>}
+ {owner&&page===8&&<CustomerDesk rows={historyRows} token={token}/>}
  {owner&&page===9&&<Reports frequency={reportLink?.[2]} initial={reportDate} rows={historyRows} today={today}/>}
  {owner&&page===10&&<Activity token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&url&&<Staff token={token}/>}
  {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
  {owner&&page===7&&<Ordering token={token}/>}
- {owner&&page===7&&<ShopNews token={token} preview={!url}/> }
+
  {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
  {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
  <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
@@ -501,4 +501,12 @@ function Staff({token}:{token:string}){
  return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
  </section></div>
+}
+
+function CustomerDesk({rows,token}:{rows:Row[],token:string}){
+ const [updates,set]=useState(false)
+ return <><div className="an-tabs" role="group" aria-label="Customer tools">
+ <button aria-pressed={!updates} onClick={()=>set(false)}>Order history</button>
+ <button aria-pressed={updates} onClick={()=>set(true)}>Customer updates</button></div>
+ {updates?<ShopNews token={token} preview={!url}/>:<Customers rows={rows}/>}</>
 }

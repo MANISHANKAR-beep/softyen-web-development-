@@ -1,3 +1,4 @@
+import {Behaviour,Forecast} from './business'
 import {useEffect,useId,useMemo,useState} from 'react'
 import {ArrowUpRight,ArrowDownRight,ArrowRight,CalendarDays,ChevronDown,Users,IndianRupee,ShoppingBag,
   ChartNoAxesCombined,MousePointerClick,Wallet,LayoutGrid,Globe,RefreshCw,
@@ -18,9 +19,9 @@ const axis=(n:number)=>n>=1e5?+(n/1e5).toFixed(1)+'L':n>=1e3?+(n/1e3).toFixed(1)
 const hour=(n:number)=>(n%12||12)+(n<12?' am':' pm')
 const palette=['#e99512','#218676','#824534','#7381ba','#bc687e','#6d6058']
 const colours:Record<string,string>={upi:'#168678',cash:'#ffb71b',card:'#884c38',other:'#8992ba'}
-const tabs=['Summary','Traffic','Conversion','Sales','Payments'] as const
+const tabs=['Summary','Traffic','Conversion','Sales','Payments','Customer Behaviour','Forecast'] as const
 type Tab=typeof tabs[number]
-const tabIcons=[LayoutGrid,Globe,MousePointerClick,ChartColumn,Wallet]
+const tabIcons=[LayoutGrid,Globe,MousePointerClick,ChartColumn,Wallet,Users,ChartNoAxesCombined]
 const presets=['Today','Yesterday','Last 7 days','Last 14 days','Last 30 days','This month','Last month']
 function period(today:string,choice:string){
  const end=choice==='Last month'?shift(startMonth(today),-1):choice==='Yesterday'?shift(today,-1):today
@@ -293,15 +294,16 @@ export function Analytics({rows,token,reload}:{rows:OrderRow[],token:string,relo
  const parts=['Phone','Desktop','Tablet'].map((name,i)=>({name,n:current?.devices?.[name]||0,colour:[palette[1],'#ffb71b',palette[2]][i]}))
  return <div className="analytics">
   <div className="an-title">
-   <div><h1>Analytics</h1><p>{span(days)}, {days.at(-1)!.slice(0,4)} · Compared with {span(prior)} · IST</p></div>
+   <div><h1>Analytics</h1><p>{tab==='Forecast'?'Next seven days · IST':span(days)+', '+days.at(-1)!.slice(0,4)+(tab==='Customer Behaviour'?'':' · Compared with '+span(prior))+' · IST'}</p></div>
    <div className="an-controls">
-    <label><CalendarDays/><select aria-label="Analytics period" value={choice} onChange={e=>choose(e.target.value)}>{presets.map(p=><option key={p}>{p}</option>)}</select><ChevronDown/></label>
+    {tab!=='Forecast'&&<label><CalendarDays/><select aria-label="Analytics period" value={choice} onChange={e=>choose(e.target.value)}>{presets.map(p=><option key={p}>{p}</option>)}</select><ChevronDown/></label>}
     <button aria-label="Refresh analytics" title="Refresh analytics" onClick={()=>{reload();setReports(undefined);reset(n=>n+1)}}><RefreshCw/></button>
    </div>
   </div>
   <div className="an-tabs" role="group" aria-label="Analytics reports">
    {tabs.map((name,i)=>{const Icon=tabIcons[i];return <button key={name} aria-pressed={tab===name} onClick={()=>navigate(name)}><Icon/>{name}</button>})}
   </div>
+  {tab==='Customer Behaviour'?<Behaviour rows={rows} days={days}/>:tab==='Forecast'?<Forecast rows={rows} today={today}/>:<>
   {showTraffic&&(!report?<p role="status">Loading traffic…</p>:!current?<p role="alert">Traffic is unavailable. Sales figures still use your order records. <button onClick={()=>reset(n=>n+1)}>Retry</button></p>:
     !current.firstDay||current.firstDay>days.at(-1)!?<p>Visitor tracking has no data for these dates.</p>:current.firstDay>days[0]?<p>Traffic data starts {short(current.firstDay)}. Earlier visits are unknown.</p>:null)}
   <div className="an-kpis">
@@ -331,8 +333,6 @@ export function Analytics({rows,token,reload}:{rows:OrderRow[],token:string,relo
     <p>A cart is abandoned after 30 minutes without tracked activity or an order. The rate excludes active carts. Each visit counts as one cart at most.</p>
    </section></>}
    {tab==='Sales'&&<><Products key={key} data={a} limit={10}/><div className="an-stack"><Hourly hours={a.hours}/>
-    <section className="an-panel"><h2>Paying customers</h2><div className="row">First purchase <b>{fmt(a.fresh)}</b></div>
-     <div className="row">Returning <b>{fmt(a.returning)}</b></div><p>Counted by phone number. Returning customers had a paid order before this period.</p></section>
     <Growth rows={rows} today={today}/></div></>}
    {tab==='Payments'&&<><TeamTable data={a} names={members}/><section className="an-panel"><h2>Payment summary</h2>
     <div className="row">{fmt(a.paid)} collected <b>{cash(a.revenue)}</b></div>
@@ -346,6 +346,6 @@ export function Analytics({rows,token,reload}:{rows:OrderRow[],token:string,relo
    <p>Orders exclude cancellations and deletions. Sales, item rankings and payment mix count active orders marked paid at pickup, grouped by collection date. {a.missingDates>0&&a.missingDates+' payments without timestamps use their order date.'}</p>
    <p>Visits restart after 30 minutes of inactivity or at midnight. Unique visitors are estimated using random browser IDs. Blockers, privacy settings and multiple devices affect these figures. Direct includes unknown sources.</p>
    <p>Conversion measures the share of tracked browsers in the period with an order or a paid order linked to their visit. A later payment updates the original visit. Sales include orders without tracking. Cancelled orders still count as placed. {asOf&&'Traffic last checked at '+asOf+' IST.'}</p>
-  </details>
+  </details></>}
  </div>
 }
