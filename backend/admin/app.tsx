@@ -1,3 +1,4 @@
+import {Preferences} from './reliability'
 import {ledger,ist as day,shift} from './report'
 import {PaymentPie,Customers,Reports,Activity,ShopNews} from './business'
 import {ContactRound,FileSpreadsheet,History} from 'lucide-react'
@@ -105,7 +106,7 @@ function App(){
  <Secret label="Password" current/>
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||!!token}>{busy||token?'Signing in…':'Sign in'}</button>
- {url&&<details className="recovery"><summary>Need help signing in?</summary><p>Ask another owner to open Staff and choose Reset password next to your username. If all owners are locked out, contact your Supabase project administrator. Never share your current password.</p></details>}
+ {url&&<details className="recovery"><summary>Need help signing in?</summary><p>Ask another owner to open Accounts and choose Reset password next to your username. If all owners are locked out, contact your Supabase project administrator. Never share your current password.</p></details>}
  {demo&&<div className="choices">{['Owner','Staff'].map(role=><button type="button" key={role} onClick={e=>{
   const form=e.currentTarget.form!
   form.querySelector<HTMLInputElement>('[name=email]')!.value=role.toLowerCase()+'@demo.invalid'
@@ -115,7 +116,7 @@ function App(){
  </form></div>
  return <Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
 }
-const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Staff','Settings','Customers','Reports','Activity']
+const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History]
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
@@ -247,19 +248,19 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
  <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
  <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
- <button className="link" onClick={()=>go(page)}>Reset</button></div>{table(filtered)}</section></>}
+ <button className="link" onClick={()=>go(page)}>Reset</button></div><OrderPages key={JSON.stringify([page,q,when,filter])} rows={filtered} render={table}/></section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
  {owner&&page===8&&<CustomerDesk rows={historyRows} token={token}/>}
  {owner&&page===9&&<Reports frequency={reportLink?.[2]} initial={reportDate} rows={historyRows} today={today}/>}
  {owner&&page===10&&<Activity token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
- {owner&&page===6&&url&&<Staff token={token}/>}
- {owner&&page===6&&!url&&<section><h2>Access permissions</h2><div className="row">Owner <b>Full dashboard</b></div><div className="row">Staff <b>Orders and payment confirmation</b></div><p>Use the connected dashboard to manage access.</p></section>}
- {owner&&page===7&&<Ordering token={token}/>}
+ {owner&&page===6&&<Staff token={token}/>}
+ {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>
 
- {url&&(owner?page===7:page===1)&&<AlertPreference token={token}/> }
- {owner&&page===7&&<section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section>}
+
+ <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
+ {url&&!owner&&page===1&&<AlertPreference token={token}/>}
  <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
 }
 function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){
@@ -459,12 +460,16 @@ function Staff({token}:{token:string}){
  }
  const [loaded,ready]=useState(false)
  async function update(action:'list'|'remove',target='',label=''){
+  if(!url){
+   setMembers([{id:'1',username:'SY-OWNER-01',role:'owner',self:true},{id:'2',username:'SY-STAFF-01',role:'staff',self:false}])
+   setBusy(false);return
+  }
   if(action==='remove'&&!confirm('Revoke dashboard access for '+label+'? The username will remain reserved.'))return
   setBusy(true);say('')
   try{
    setMembers(await team(token,action,target));ready(true)
    if(action==='remove')say('Access revoked.')
-  }catch{say('Could not confirm the staff list. Refresh to try again.')}
+  }catch{say('Could not confirm the account list. Refresh to try again.')}
   finally{setBusy(false)}
  }
  useEffect(()=>{void update('list')},[])
@@ -473,6 +478,7 @@ function Staff({token}:{token:string}){
  <h2>{target?'Reset password for '+target.username:'Create account'}</h2>
  <div role="status">{message}</div>
  <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can view orders, phone numbers and payment details and confirm payments at pickup.'}</p>
+ {!url&&<p className="hint">Preview only · Sign-in details and account changes are disabled.</p>}
  <form key={attempt} method="post" autoComplete={target?.self?'on':'off'} onSubmit={create} noValidate onInput={e=>{
   const field=(e.target as HTMLInputElement).name
   if(field===issue?.field||(field==='password'&&issue?.field==='repeat'))setIssue(undefined)
@@ -481,12 +487,14 @@ function Staff({token}:{token:string}){
  {target?.self&&<input type="hidden" name="username" autoComplete="username" value={target.username}/>}
  {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Orders and payment confirmation</option><option value="owner">Owner · Full access</option></select></label>}
  {!target&&<p>Username assigned automatically · SY-{role.toUpperCase()}-…</p>}
+ <fieldset style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}} disabled={!url}>
  <Secret label={target?'New password':'Password'} invalid={issue?.field==='password'}/>
  {issue?.field==='password'&&hint('password')}
  <Secret label="Confirm password" name="repeat" invalid={issue?.field==='repeat'}/>
  {hint('repeat')}
  <Secret label="Your current owner password" current name="ownerPassword" invalid={issue?.field==='ownerPassword'}/>
  {hint('ownerPassword')}
+ </fieldset>
  {target&&<button type="button" disabled={busy} onClick={()=>switchMode()}>Cancel reset</button>}
  <button className="primary" disabled={busy||!loaded}>{target?'Reset password':'Create account'}</button>
  </form></section>
@@ -498,7 +506,7 @@ function Staff({token}:{token:string}){
  {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
  {members.map(m=>{
  const name=m.username
- return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
+ return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy||!url} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
  </section></div>
 }
@@ -509,4 +517,16 @@ function CustomerDesk({rows,token}:{rows:Row[],token:string}){
  <button aria-pressed={!updates} onClick={()=>set(false)}>Order history</button>
  <button aria-pressed={updates} onClick={()=>set(true)}>Customer updates</button></div>
  {updates?<ShopNews token={token} preview={!url}/>:<Customers rows={rows}/>}</>
+}
+
+function OrderPages({rows,render}:{rows:Row[],render:(list:Row[])=>React.ReactNode}){
+ const [size,resize]=useState(25),[index,move]=useState(0)
+ const pages=Math.max(1,Math.ceil(rows.length/size)),current=Math.min(index,pages-1)
+ const start=current*size
+ function jump(next:number){move(next);window.scrollTo(0,0)}
+ const controls=<div className="pager"><span>{start+1}–{Math.min(rows.length,start+size)} of {rows.length}</span>
+ <select aria-label="Orders per page" value={size} onChange={e=>{resize(+e.target.value);jump(0)}}>{[25,50,100].map(n=><option key={n} value={n}>{n} per page</option>)}</select>
+ <button disabled={!current} onClick={()=>jump(current-1)}>Previous</button>
+ <button disabled={current>=pages-1} onClick={()=>jump(current+1)}>Next</button></div>
+ return <>{rows.length>25&&controls}{render(rows.slice(start,start+size))}{rows.length>size&&controls}</>
 }

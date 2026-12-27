@@ -163,3 +163,12 @@
 .an-single i{background:#f4ac10}
 .an-single>div+div i{background:#bdaea4}
 .an-tabs{flex-wrap:wrap;justify-content:flex-start;gap:0 18px}.an-tabs button{white-space:nowrap}.an-tabs[aria-label="Customer tools"] button{padding-inline:10px;border:0;background:none}
+.prefs button{display:flex;align-items:center;gap:6px;border:0;background:none}
+.reliability h3{margin-top:24px}
+.reliability summary{cursor:pointer;font-weight:700}
+.deviceRow{display:grid;grid-template-columns:1fr 1fr 1.3fr auto;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #ebdfd3}
+.deviceRow label{font-size:14px;margin:0}
+.deviceRow select{width:100%;min-width:0;margin-top:5px}
+.pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}
+.pager span{margin-right:auto}
+@media(max-width:820px){.deviceRow{grid-template-columns:1fr 1fr;gap:10px}.deviceRow label{grid-column:1/-1}.deviceRow button{grid-row:1;grid-column:2}.prefs{gap:0 12px}.prefs button{font-size:13px}.reliability .row{flex-wrap:wrap}}

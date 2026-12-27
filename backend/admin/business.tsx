@@ -26,7 +26,7 @@ export function PaymentPie({rows,today,current}:{rows:Rows,today:string,current:
  <div>{parts.map(x=><div className="pieKey" key={x.k}><i style={{background:colors[x.k]}}/>{methods[x.k]}<span>{data.revenue?x.share.toFixed(1)+'%':'—'}</span><b>{money(x.value)}</b></div>)}</div></div></section>
 }
 export function Customers({rows}:{rows:Rows}){
- const [q,set]=useState(''),[limit,more]=useState(15)
+ const [q,set]=useState(''),[index,move]=useState(0),[size,resize]=useState(25)
  const groups=new Map<string,Rows>()
  for(const r of rows){
   const o=r.receipt
@@ -35,12 +35,16 @@ export function Customers({rows}:{rows:Rows}){
   groups.get(o.phone)!.push(r)
  }
  const list=[...groups].filter(([phone,orders])=>phone.includes(q.trim())||orders.some(r=>r.receipt.name?.toLowerCase().includes(q.trim().toLowerCase())))
- return <section className="biz"><div className="between"><h2>Customer history ({list.length})</h2><input type="search" aria-label="Search customers" placeholder="Name or phone" value={q} onChange={e=>{set(e.target.value);more(15)}}/></div>
+ const page=Math.max(0,Math.min(index,Math.ceil(list.length/size)-1))
+ return <section className="biz"><div className="between"><h2>Customer history ({list.length})</h2><input type="search" aria-label="Search customers" placeholder="Name or phone" value={q} onChange={e=>{set(e.target.value);move(0)}}/></div>
  <p>{[...groups.values()].filter(items=>items.filter(({receipt:o})=>o.status==="confirmed"&&o.paymentStatus==="paid").length>1).length} returning customers · Two or more paid orders per phone number.</p>
- {list.slice(0,limit).map(([phone,orders])=><details key={phone}><summary className="row"><div><b>{orders[0].receipt.name||'Guest'}</b><br/>{phone}</div><span>{orders.length} {orders.length===1?'order':'orders'}</span><b>{money(orders.reduce((v,{receipt:o})=>v+(o.paymentStatus==='paid'&&o.status==='confirmed'?o.totalPaise:0),0))}</b><ChevronDown/></summary>
+ {list.length>25&&<div className="pager"><span>{page*size+1}–{Math.min(list.length,(page+1)*size)} of {list.length}</span>
+ <select aria-label="Customers per page" value={size} onChange={e=>{resize(+e.target.value);move(0)}}>{[25,50,100].map(n=><option key={n} value={n}>{n} per page</option>)}</select>
+ <button disabled={page===0} onClick={()=>move(page-1)}>Previous</button><button disabled={(page+1)*size>=list.length} onClick={()=>move(page+1)}>Next</button></div>}
+ {list.slice(page*size,(page+1)*size).map(([phone,orders])=><details key={phone}><summary className="row"><div><b>{orders[0].receipt.name||'Guest'}</b><br/>{phone}</div><span>{orders.length} {orders.length===1?'order':'orders'}</span><b>{money(orders.reduce((v,{receipt:o})=>v+(o.paymentStatus==='paid'&&o.status==='confirmed'?o.totalPaise:0),0))}</b><ChevronDown/></summary>
  {orders.map(({receipt:o,created_at})=><div key={o.id} className="purchase"><b>{code(o.id)} · {date(created_at)}</b><div>{o.items.map(i=>i.quantity+' × '+i.id.split('|').at(-1)).join(', ')}</div>{money(o.totalPaise)} · {o.status==='cancelled'?'Cancelled':o.paymentStatus==='paid'?'Paid · '+(methods[o.payment||'']||'Other'):'Awaiting payment'}</div>)}</details>)}
  {!list.length&&<p>No matching customers.</p>}
- {list.length>limit&&<button onClick={()=>more(limit+15)}>Show more</button>}</section>
+ </section>
 }
 export function Reports({rows,today,initial,frequency}:{frequency?:string,rows:Rows,today:string,initial?:string}){
  const [period,set]=useState(frequency==='weekly'?'Weekly':frequency==='monthly'?'Monthly':'Daily'),[day,pick]=useState(initial&&initial<=today&&initial>="2000-01-01"&&Number.isFinite(Date.parse(initial))?initial:today),[error,fail]=useState(false)

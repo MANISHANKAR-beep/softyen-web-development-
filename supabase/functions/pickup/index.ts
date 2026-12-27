@@ -52,6 +52,7 @@ Deno.serve(async req=>{
   const day=new Date(Date.now()+19800000).toISOString().slice(0,10)
   const results=await Promise.allSettled(devices.map((device:Parameters<typeof deliver>[0])=>deliver(device,'summary-'+day,rpc)))
   const failed=results.filter(r=>r.status==='rejected'||r.value>=300).length
+  await rpc("record_dispatch",{sent_day:day,targets:devices.length,failures:failed}).catch(()=>console.warn("Report log unavailable"))
   return reply(failed?502:200,{failed})
  }
  const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i

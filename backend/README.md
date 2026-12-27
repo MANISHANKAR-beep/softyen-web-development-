@@ -114,9 +114,9 @@ from order history.
 
 ### Encrypted daily business snapshots
 
-On a private backup host with age and a compatible PostgreSQL client, configure PGHOST, PGUSER, PGDATABASE, PGSSLROOTCERT and PGPASSFILE (mode 0600) for a dedicated read-only connection with full read access to the four listed tables. Set BACKUP_DIR to an absolute private mounted offsite directory and AGE_RECIPIENT to the age public recipient. Keep the private identity offline. Keep configuration and backups outside the repo. With these variables in the scheduler environment, an example UTC cron entry for 01:00 IST is
+On a private backup host with age and a compatible PostgreSQL client, configure PGHOST, PGUSER, PGDATABASE, PGSSLROOTCERT and PGPASSFILE (mode 0600) for a dedicated read-only connection with full read access to the four listed tables. Set BACKUP_DIR to an absolute private mounted offsite directory and AGE_RECIPIENT to the age public recipient. Keep the private identity offline. Keep configuration and backups outside the repo. With these variables in the scheduler environment, an example UTC cron entry for 22:25 IST is
 
-    30 19 * * * /srv/softyen/backend/ops/backup.sh
+    25 16 * * * /srv/softyen/backend/ops/backup.sh
 
 Monitor exit status, free space and snapshot age. Configure retention on the backup destination. Snapshots contain personal data. They cover orders, order activity, menu versions and ordering policy only. Retain separate full database and Auth backups for disaster recovery.
 
@@ -126,3 +126,30 @@ Verify on an isolated recovery host with Bash pipefail enabled
     age -d -i "$OFFLINE_IDENTITY" "$SNAPSHOT" | pg_restore --file=/dev/null
 
 Test restore to an isolated, empty matching schema with required reference rows, identity mappings and no outbound triggers. Use pg_restore --exit-on-error --single-transaction against that test database and compare order counts and payment totals. Never pipe directly into production.
+
+### Phase 6.1 review
+
+Apply reliability.sql after the account, alert and snapshot migrations, before releasing the updated pickup function and admin app. Report history begins with the first logged dispatch. A provider response cannot confirm that a phone displayed an alert. The dashboard has no access to the laptop.
+
+### Windows independent copy
+
+Only use an organisation-managed OneDrive with permission to store business customer records. Keep the sync folder private. Use the existing signed-in sync client. No Microsoft credentials are needed by this script.
+
+1. Install PowerShell 7.4 or later, age and a PostgreSQL client compatible with the server. Make age and pg_dump available on PATH. Copy ops/backup.ps1 to a stable, owner-only directory under %LOCALAPPDATA%\SoftyenBackup outside OneDrive.
+2. Create an age key pair on a trusted offline device. Keep the private identity offline with a recovery copy. Transfer only the public recipient. Configure a dedicated read-only database user for the four tables above, the database CA and a libpq password file restricted to the task user. Keep these files outside OneDrive and Git.
+3. Create %LOCALAPPDATA%\SoftyenBackup\config.json with the actual local paths and connection details. The example uses placeholders.
+
+```json
+{
+  "PGHOST": "database hostname",
+  "PGUSER": "backup_reader",
+  "PGDATABASE": "postgres",
+  "PGSSLROOTCERT": "C:/private/db-ca.crt",
+  "PGPASSFILE": "C:/private/pgpass.conf",
+  "OneDriveRoot": "C:/Users/your-user/OneDrive - ELCOT",
+  "Recipient": "age1..."
+}
+```
+
+4. Run `pwsh -NoProfile -File .\backup.ps1` from the script directory. Check OneDrive online for the dated .dump.age file in Softyen Backups. Download a copy to an isolated machine and use age to decrypt it outside cloud storage. Check pg_restore --list, restore into an isolated matching schema and compare totals.
+5. After verification, run `pwsh -NoProfile -File .\backup.ps1 -Schedule` once under your normal Windows account. Check Task Scheduler for Softyen encrypted snapshot. It starts at 10:25 PM India time and requests wake and catch-up. Stay signed in with sync running and internet connected. Power, sleep settings and network delays can prevent completion by 10:30 PM. Check last result, cloud sync, storage quota and retention regularly. No old exports are deleted automatically.
