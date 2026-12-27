@@ -1,21 +1,25 @@
-# Softyen website
+# Softyen · Chennai
 
-Multi-page website for Softyen, Kondithope, Sowcarpet, Chennai. Plain HTML, CSS and JavaScript, so it needs no build step.
+[Customer website](https://softyen.vercel.app/) · [Admin dashboard](https://softyen.vercel.app/admin/)
 
-## Pages
-- `index.html` Home
-- `menu.html` Ice creams, shakes and fast food (search and category filter)
-- `cakes.html` Cake price list and an order form that sends the order to WhatsApp
-- `about.html`, `contact.html`
+Softyen accepts takeaway orders. Customers choose Cash, UPI or Card and pay at pickup.
 
-## Change prices or items
-Edit `js/data.js` only. Every price on the Menu and Cakes pages, and the shop phone, email and address, come from that one file.
+## Repository
 
-## Put it online with GitHub Pages
-1. Upload all these files to a GitHub repository.
-2. Repository **Settings → Pages**.
-3. Source: **Deploy from a branch**, branch **main**, folder **/ (root)**, then Save.
-4. After a minute GitHub shows your live link.
+- The root contains Home, Menu, Cakes, Galleria, About and Contact, plus shared scripts, styles and assets.
+- `data.js` contains the base catalogue. Use the owner dashboard to publish menu changes.
+- `backend/admin/` contains the React dashboard. Owners manage orders, accounts, hours, analytics and reports. Staff can view order history and confirm payments.
+- `supabase/functions/` contains the Edge Functions. Database scripts and operational instructions are in [backend](backend/README.md).
 
-## Later
-The admin panel and backend (online orders, stock, prices from a database) can be added after the frontend is final.
+## Build and deployment
+
+Run from the repository root with Node.js 22 and the production build variables supplied through your environment.
+
+```sh
+npm ci --prefix backend --include=dev
+node backend/build-site.cjs
+```
+
+Vercel serves the generated `dist/` directory. Pushes to `softyen-site-v2` trigger [production deployment](.github/workflows/deploy.yml). Keep environment files and secrets out of Git. Only the Supabase URL and publishable key belong in the browser configuration.
+
+Apply database migrations and deploy changed Edge Functions separately. The owner report runs at 10:27 PM IST. Supabase keeps seven calendar days of encrypted business snapshots taken at 10:25 PM IST.

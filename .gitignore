@@ -1,1 +1,8 @@
 /dist/
+node_modules/
+.env*
+!.env.example
+.vercel/
+.DS_Store
+Thumbs.db
+*.dump.age

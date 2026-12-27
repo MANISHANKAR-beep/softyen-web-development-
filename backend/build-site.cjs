@@ -7,8 +7,7 @@ fs.mkdirSync(out, {recursive: true})
 for (const name of [
   'index.html', 'menu.html', 'cakes.html', 'galleria.html', 'about.html', 'contact.html',
   'style.css', 'app.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor',
-  'logo.jpg', 'burger.jpg', 'pizza.jpg', 'sundae.jpg', 'shake-illustration.svg',
-  'cake1.jpg', 'cake2.jpg', 'cake3.jpg', 'cake4.jpg', 'cake5.jpg'
+  'logo.jpg', 'burger.jpg', 'pizza.jpg', 'sundae.jpg'
 ]) fs.cpSync(name, 'dist/' + name, {recursive: true})
 
 const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, '')
