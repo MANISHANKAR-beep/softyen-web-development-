@@ -15,10 +15,11 @@ async function rpc(name:string,data:object){
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{headers})
  if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='daily'){
-  const token=Deno.env.get('SOFTYEN_DAILY_TOKEN')
-  if(!token||token.length<32||req.headers.get('authorization')!=='Bearer '+token)return reply(403,{})
+  const candidate=req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+  if(!candidate||await rpc('check_daily_token',{candidate})!==true)return reply(403,{})
   const devices=await rpc('daily_owner_targets',{})
   if(devices.length)await ensureKeys(rpc)
+  if(req.headers.get("x-dry-run")==="1")return reply(200,{targets:devices.length})
   const day=new Date(Date.now()+19800000-86400000).toISOString().slice(0,10)
   const results=await Promise.allSettled(devices.map((device:Parameters<typeof deliver>[0])=>deliver(device,'summary-'+day,rpc)))
   const failed=results.filter(r=>r.status==='rejected'||r.value>=300).length

@@ -109,7 +109,7 @@ from order history.
 
 1. After the earlier migrations including staff push, login IDs and ordering, apply business.sql once. Activity starts at installation. Run node business.test.cjs locally to check permissions.
 2. Deploy the updated pickup function before updating the admin bundle and push worker. Overview and reports use payment confirmation time in Chennai. Customers are grouped by phone, so shared numbers combine histories.
-3. Optionally enable pg_net, pg_cron (UTC) and Vault. Set a unique random secret of at least 32 characters in both Vault as softyen_daily_token and the function environment as SOFTYEN_DAILY_TOKEN. Check the project URL in daily-report.sql before applying it. At 00:05 IST subscribed owner devices get a private link to yesterday’s report. Test with an owner device and confirm staff devices receive no summary.
+3. Apply daily-auth.sql, daily-report.sql and snapshots.sql in sequence. Vault holds both generated secrets. At 00:15 IST the snapshot job verifies encrypted business records and keeps seven calendar days within this project. Restore only into staging by decrypting payload with extensions.pgp_sym_decrypt and the softyen_snapshot_key from Vault. At 00:05 IST subscribed owner devices get a private link to yesterday’s report. Test with an owner device and confirm staff devices receive no summary.
 4. Keep a second trusted owner for password recovery through Staff. If everyone is locked out, the project administrator must verify the owner offline and match softyen.login_ids.user_id and softyen.admin_roles to the correct Supabase Auth user before resetting that user's password through Auth. Never edit hashes or grant a role to bypass sign-in.
 
 ### Encrypted daily business snapshots
