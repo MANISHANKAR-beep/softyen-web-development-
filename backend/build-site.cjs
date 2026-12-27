@@ -6,7 +6,7 @@ fs.rmSync('dist', {recursive: true, force: true})
 fs.mkdirSync(out, {recursive: true})
 for (const name of [
   'index.html', 'menu.html', 'cakes.html', 'galleria.html', 'about.html', 'contact.html',
-  'style.css', 'app.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor',
+  'style.css', 'app.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor', 'customer',
   'logo.jpg', 'burger.jpg', 'pizza.jpg', 'sundae.jpg'
 ]) fs.cpSync(name, 'dist/' + name, {recursive: true})
 

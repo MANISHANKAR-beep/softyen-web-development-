@@ -100,6 +100,7 @@ $("#cpay").addEventListener("click",function(){if(needInfo())return;if(window.so
 $("#cwa").addEventListener("click",function(e){if(!$("#cname").value.trim()||!phoneOk($("#cphone").value)){e.preventDefault();step(1);needInfo()}});$("#cback").addEventListener("click",function(){step(1)});
 $("#cname").addEventListener("input",function(){if(this.value.trim()){this.classList.remove("invalid");$("#cnerr").textContent=""}sync()});$("#cphone").addEventListener("input",function(){if(phoneOk(this.value)){this.classList.remove("invalid");$("#cperr").textContent=""}sync()});$("#cnote").addEventListener("input",sync);
 var checkoutEnabled=document.querySelector('meta[name="pickup-api"]');
+var savedShop=checkoutEnabled?require("./customer/shop.js").setup({ITEMS,addItem,openCart,esc,checkoutEnabled}):null;
 if(checkoutEnabled){
   var submit=document.createElement('button');
   submit.className='btn'; submit.textContent='Place order';
@@ -145,6 +146,7 @@ if(checkoutEnabled){
       if(!response.ok)throw Error();
       var receipt=await response.json();
       if(!receipt.id||receipt.status!=='confirmed')throw Error();
+      savedShop?.remember(receipt,JSON.parse(snapshot));
       sessionStorage.removeItem(storageKey);
       if(JSON.stringify(cart)===snapshot){
         cart={};save();sync();$('#cnote').value='';
@@ -224,7 +226,7 @@ if(mroot){
       var gi=GROUP_IMG[g.id]||["photos/06_nutty_mania.jpg","50% 40%"];
       h+='<section class="group" id="g-'+g.id+'"><div class="group-head"><img class="group-thumb" src="'+gi[0]+'" alt="'+esc(g.title)+'" style="object-position:'+gi[1]+'" loading="lazy"><h2>'+esc(g.title)+'</h2><span class="group-cnt">'+rows.length+(rows.length===1?" item":" items")+'</span></div><div class="rows">'+rows.map(function(it){var id=g.id+"|"+it[0];
         return '<div class="row" data-id="'+esc(id)+'"><div class="nm">'+esc(it[0])+(it[2]?'<small>'+esc(it[2])+'</small>':'')+'</div><span class="pr">'+rs(it[1])+'</span><div class="qty"><button class="minus" data-add="-1" data-id="'+esc(id)+'" aria-label="Remove one '+esc(it[0])+'">−</button><span class="n">0</span><button data-add="1" data-id="'+esc(id)+'" aria-label="Add '+esc(it[0])+'">+</button></div></div>'}).join("")+'</div></section>'});
-    mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';sync()}
+    mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';savedShop?.hearts(mroot);sync()}
   tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b)});draw()});
   $("#search").addEventListener("input",function(e){q=e.target.value.trim().toLowerCase();draw()});
   draw();
@@ -371,6 +373,7 @@ if(cb&&CAKES.length){
     var col=(k<=0.5||cat().fixed)?1:2;var ex=extras().reduce(function(s,i){return s+EXTRAS[i][col]},0);return base+ex}
   function draw(){
     var it=cat().items[+flSel.value];if(!it)return;var c=colors(it[0]),ex=extras().map(function(i){return EXTRAS[i][0]});
+    savedShop?.cake($("label[for=b-fl]"),cat().id+"|"+it[0],it[0]);
     var kw=$("#b-kgwrap");if(kw)kw.hidden=($("input[name=sz]:checked")||{}).value!=="custom";
     var w=cat().fixed?160:Math.min(260,Math.round(150+kgv()*50)),x=150-w/2,has=function(k){return ex.indexOf(k)>-1},m=msgOf().slice(0,22),rainbow=/rainbow/i.test(it[0]);
     var s='<svg viewBox="0 0 300 270" role="img" aria-label="Preview of your cake"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#E94F7B"/><stop offset=".33" stop-color="#FFB400"/><stop offset=".66" stop-color="#4FB36B"/><stop offset="1" stop-color="#4D7CE0"/></linearGradient></defs>';
@@ -409,6 +412,8 @@ if(cb&&CAKES.length){
     cart[id].cake={id:cat().id+"|"+it[0],grams:cat().fixed?250:Math.round(kgv()*1000),extras:ex,message:msgOf(),instructions:noteOf()};
     save();openCart(true)});
   fillFl();
+  var favourite=new URLSearchParams(location.search).get("flavour");
+  if(favourite)CAKES.forEach(function(group,i){var j=group.items.findIndex(function(it){return group.id+"|"+it[0]===favourite});if(j>=0){catSel.value=i;fillFl();flSel.value=j;fillSize();draw()}});
   $("#tables").innerHTML=CAKES.map(function(c){return '<div class="ptable"><h2>'+esc(c.title)+'</h2><table><thead><tr><th>Flavour</th>'+(c.fixed?'<th>250 gm</th>':'<th>½ kg</th><th>1 kg</th>')+'</tr></thead><tbody>'+c.items.map(function(it){return '<tr><td>'+esc(it[0])+'</td>'+(c.fixed?'<td>'+rs(it[1])+'</td>':'<td>'+(it[1]?rs(it[1]):"–")+'</td><td>'+(it[2]?rs(it[2]):"–")+'</td>')+'</tr>'}).join("")+'</tbody></table></div>'}).join("")+'<div class="ptable"><h2>Extra charges</h2><table><thead><tr><th>Design</th><th>½ kg</th><th>1 kg</th></tr></thead><tbody>'+EXTRAS.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+rs(x[1])+'</td><td>'+rs(x[2])+'</td></tr>'}).join("")+'</tbody></table></div>';
   // Keep each column independent so short price lists close up naturally.
   var tables=$("#tables");

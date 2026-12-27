@@ -1,6 +1,6 @@
 import {checkout,hash,buildReceipt,site,BadRequestException,ConflictException} from './pricing.ts'
 import {seed,renderCatalog} from './menu.ts'
-import {ensureKeys,publicKey,broadcast,deliver} from './push.ts'
+import {ensureKeys,publicKey,broadcast,deliver,send} from './push.ts'
 declare const EdgeRuntime:{waitUntil(p:Promise<void>):void}
 const headers={'Access-Control-Allow-Origin':'https://softyen.vercel.app','Access-Control-Allow-Headers':'content-type,idempotency-key,x-softyen-mode,apikey,authorization,x-softyen-visit','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'}
 const reply=(status:number,data:object)=>Response.json(data,{status,headers})
@@ -14,6 +14,35 @@ async function rpc(name:string,data:object){
 }
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{headers})
+ if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='customer'){
+  try{
+   const {action,device,message}=await req.json()
+   if(action==='key'){await ensureKeys(rpc);return reply(200,{key:publicKey})}
+   if(action==='add'||action==='remove'){
+    if(!device?.endpoint||!device.keys)return reply(400,{})
+    await rpc('shop_news',{operation:action,subscription:device})
+    return reply(200,{ok:true})
+   }
+   if(action!=='announce'||typeof message!=='string'||!message.trim()||message.length>140)return reply(400,{})
+   const authorization=req.headers.get('authorization')
+   if(!authorization)return reply(403,{})
+   const access=await fetch(base+'/rest/v1/rpc/softyen_team',{method:'POST',
+    headers:{apikey:Deno.env.get('SUPABASE_ANON_KEY')!,authorization,'Content-Type':'application/json'},
+    body:JSON.stringify({action:'list',target:''})})
+   if(!access.ok)return reply(403,{})
+   await access.body?.cancel()
+   const devices=await rpc('shop_news',{operation:'list',subscription:null})
+   await ensureKeys(rpc)
+   let accepted=0
+   async function publish(device:Parameters<typeof send>[0]){
+    const status=await send(device,'shop-news',message.trim())
+    if(status<300)accepted++
+    if(status===404||status===410)await rpc('shop_news',{operation:'remove',subscription:device})
+   }
+   for(let i=0;i<devices.length;i+=10)await Promise.allSettled(devices.slice(i,i+10).map(publish))
+   return reply(200,{accepted,total:devices.length})
+  }catch{return reply(400,{})}
+ }
  if(req.method==='POST'&&req.headers.get('x-softyen-mode')==='daily'){
   const candidate=req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
   if(!candidate||await rpc('check_daily_token',{candidate})!==true)return reply(403,{})

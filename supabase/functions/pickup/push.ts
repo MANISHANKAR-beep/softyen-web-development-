@@ -10,7 +10,7 @@ export async function ensureKeys(rpc:(name:string,args:object)=>Promise<any>){
  publicKey=keys.publicKey
  privateKey=keys.privateKey
 }
-async function send(device:Device,id:string,checkId?:string){
+export async function send(device:Device,id:string,checkId?:string){
  const url=new URL(device.endpoint)
  if(url.protocol!=='https:'||url.port||url.username||url.password||
  !/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/.test(url.hostname)) throw Error('Unknown provider')

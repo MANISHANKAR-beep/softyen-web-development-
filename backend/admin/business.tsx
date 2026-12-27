@@ -36,7 +36,7 @@ export function Customers({rows}:{rows:Rows}){
  }
  const list=[...groups].filter(([phone,orders])=>phone.includes(q.trim())||orders.some(r=>r.receipt.name?.toLowerCase().includes(q.trim().toLowerCase())))
  return <section className="biz"><div className="between"><h2>Customer history ({list.length})</h2><input type="search" aria-label="Search customers" placeholder="Name or phone" value={q} onChange={e=>{set(e.target.value);more(15)}}/></div>
- <p>Grouped by phone number. Totals include confirmed payments only.</p>
+ <p>{[...groups.values()].filter(items=>items.filter(({receipt:o})=>o.status==="confirmed"&&o.paymentStatus==="paid").length>1).length} returning customers · Two or more paid orders per phone number.</p>
  {list.slice(0,limit).map(([phone,orders])=><details key={phone}><summary className="row"><div><b>{orders[0].receipt.name||'Guest'}</b><br/>{phone}</div><span>{orders.length} {orders.length===1?'order':'orders'}</span><b>{money(orders.reduce((v,{receipt:o})=>v+(o.paymentStatus==='paid'&&o.status==='confirmed'?o.totalPaise:0),0))}</b><ChevronDown/></summary>
  {orders.map(({receipt:o,created_at})=><div key={o.id} className="purchase"><b>{code(o.id)} · {date(created_at)}</b><div>{o.items.map(i=>i.quantity+' × '+i.id.split('|').at(-1)).join(', ')}</div>{money(o.totalPaise)} · {o.status==='cancelled'?'Cancelled':o.paymentStatus==='paid'?'Paid · '+(methods[o.payment||'']||'Other'):'Awaiting payment'}</div>)}</details>)}
  {!list.length&&<p>No matching customers.</p>}
@@ -79,4 +79,24 @@ export function Activity({token}:{token:string}){
  <p>Owner and staff actions · Chennai time</p>
  {error?'Activity unavailable. Try refreshing.':!items?'Loading…':!items.length?'No recorded actions.':items.slice(0,25).map((x,i)=><div className="row" key={i}><div><b>{x.actor}</b> · {x.action}<br/>{date(x.created_at)}</div>{code(x.order_id)}<b>{x.method&&methods[x.method]} {money(x.amount)}</b></div>)}
  <div className="tools"><button disabled={!page} onClick={()=>go(page-1)}>Previous</button>Page {page+1}<button disabled={!items||items.length<26} onClick={()=>go(page+1)}>Next</button></div></section>
+}
+
+export function ShopNews({token,preview}:{token:string,preview:boolean}){
+ const [message,edit]=useState(''),[busy,wait]=useState(false),[info,say]=useState('')
+ async function send(){
+  if(busy||!message.trim()||!confirm('Send this update to opted-in customers?\n\n'+message.trim()))return
+  if(preview){say('Preview only · No messages sent.');return}
+  wait(true)
+  try{
+   const r=await post('/functions/v1/pickup',{action:'announce',message:message.trim()},token,'customer')
+   const {accepted,total}=await r.json()
+   say(total?accepted+' of '+total+' notifications accepted by push providers.':'No customers subscribed yet.')
+   edit('')
+  }catch{say('Delivery unconfirmed. Check before sending again.')}
+  finally{wait(false)}
+ }
+ return <section><h2>Customer updates</h2><p>For customers who opted in. Messages may appear on lock screens. Keep personal details private.</p>
+ <label>Shop announcement<input maxLength={140} value={message} disabled={busy} placeholder="Our new mango softy is here!" onChange={e=>{edit(e.target.value);say('')}}/></label>
+ <div className="between"><small>{message.length}/140</small><button className="primary" disabled={busy||!message.trim()} onClick={send}>{preview?'Simulate notification':busy?'Sending…':'Send update'}</button></div>
+ <p role="status">{info}</p></section>
 }
