@@ -8,6 +8,15 @@ module.exports = function printCards(origin) {
     qr.make()
     const svg=qr.createSvgTag({cellSize:8,margin:32,scalable:true,alt:title})
     fs.writeFileSync('dist/'+file+'.svg',svg)
+    const poster = "menu-poster.jpg"
+    if(file==="shop-qr"){
+      fs.copyFileSync('backend/'+poster,'dist/'+poster)
+      const page=fs.readFileSync('backend/menu-poster.html','utf8')
+        .replace('{poster}',poster).replace('{url}',url.replaceAll('&','&amp;'))
+        .replace('{overlay}', origin==="https://softyen.vercel.app" ? "" : '<img class="code" src="shop-qr.svg" alt="">')
+      fs.writeFileSync('dist/'+file+'.html',page)
+      return
+    }
     const html=fs.readFileSync('backend/counter.html','utf8')
       .replaceAll('{file}',file).replaceAll('{title}',title).replace('{description}',description)
       .replace('{label}',label).replace('{url}',url.replaceAll('&','&amp;'))
