@@ -3,10 +3,11 @@ var items=[].slice.call(document.querySelectorAll('.gitem'));
 var tabs=document.getElementById('gtabs');
 var lb=document.getElementById('lb'),img=document.getElementById('lb-img'),cap=document.getElementById('lb-cap'),cnt=document.getElementById('lb-count');
 var cur=0,last=null,tx=null;
+if(tabs)Array.from(tabs.children).forEach(b=>b.setAttribute("aria-pressed",b.classList.contains("on")));
 function vis(){return items.filter(function(i){return !i.hidden});}
 if(tabs)tabs.addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
-  [].forEach.call(tabs.children,function(x){x.classList.toggle('on',x===b)});
+  [].forEach.call(tabs.children,function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
   var f=b.getAttribute('data-f');
   items.forEach(function(i){i.hidden=!(f==='all'||(' '+i.getAttribute('data-cat')+' ').indexOf(' '+f+' ')>-1)});
 });

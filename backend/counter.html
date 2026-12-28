@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Softyen · {title}</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@page{size:A5 portrait;margin:0}
+body{background:#f7eee3;padding:24px 12px;color:#512819;text-align:center}
+main{container-type:inline-size;width:min(100%,33rem);margin:auto}
+article{position:relative;isolation:isolate;overflow:hidden;padding:6cqw 4cqw 5cqw;border:1cqw solid #512819;border-radius:6cqw;background:#fff5d9}
+.wave{position:absolute;z-index:-1;width:100%;inset:0 0 auto}
+.logo{display:block;width:28cqw;height:auto;margin:auto auto 9cqw;border:0.7cqw solid #512819;box-shadow:0 1cqw #512819;border-radius:4cqw;transform:rotate(-4deg)}
+h1{font:400 9.4cqw/1 var(--display);letter-spacing:-.015em}
+p{font-weight:800;font-size:4.1cqw;margin:2cqw 0 4cqw}
+.code{display:block;width:55cqw;aspect-ratio:1;margin:auto;background:#fff;padding:1cqw;border:.75cqw solid #512819;border-radius:4cqw;box-shadow:1.2cqw 1.2cqw #512819}
+a{display:block;width:fit-content;font:400 4.7cqw/1.25 var(--display);margin:5cqw auto 4cqw;text-decoration:none;background:#ffa8b6;border:0.6cqw solid #512819;border-radius:10cqw;padding:1cqw 5cqw;transform:rotate(-2deg)}
+footer{font-size:3.6cqw;font-weight:800;border-top:.5cqw dashed #c6966b;padding-top:3cqw}
+@media print{html,body{padding:0;margin:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:133mm;margin:8mm auto}}
+</style>
+</head>
+<body>
+<main><article>
+<svg class="wave" viewBox="0 0 500 157" aria-hidden="true">
+<path d="M-5 0H505V126Q451 153 395 129T285 130T168 128T53 132Q32 142 -5 136Z" fill="#ffb400" stroke="#512819" stroke-width="4"/>
+<g fill="#fff8df" stroke="#512819" stroke-width="3">
+<path id="spark" d="M100 39Q102 67 123 69Q101 73 100 98Q97 72 77 69Q98 66 100 39Z"/>
+<use href="#spark" x="294" y="8"/><use href="#spark" transform="translate(82 -5) scale(.55)"/><use href="#spark" transform="translate(382 2) scale(.55)"/>
+</g></svg>
+<img class="logo" src="logo.jpg" alt="Softyen">
+<h1>{title}</h1>
+<p>{description}</p>
+<img class="code" src="{file}.svg" alt="QR code for {title}">
+<a href="{url}">{label}</a>
+<footer>82 Amman Koil Street · Sowcarpet, Chennai</footer>
+</article></main>
+</body>
+</html>

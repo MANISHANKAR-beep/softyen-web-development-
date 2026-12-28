@@ -62,7 +62,7 @@ Deno.serve(async req=>{
    const {event_id,visit_id,browser_id,event_kind,page_name,device_type,source_name}=await req.json()
    if(![event_id,visit_id,browser_id].every(v=>typeof v==='string'&&uuid.test(v))||
      !['view','cart','checkout'].includes(event_kind)||!['Home','Menu','Cakes','Galleria','About','Contact'].includes(page_name)||
-     !['Phone','Tablet','Desktop'].includes(device_type)||!['Direct','Search','Referral','WhatsApp','Facebook','Instagram'].includes(source_name))return reply(400,{})
+     !['Phone','Tablet','Desktop'].includes(device_type)||!['Direct','Search','Referral','WhatsApp','Facebook','Instagram','Shop QR'].includes(source_name))return reply(400,{})
    await rpc('record_store_event',{event_id,visit_id,browser_id,event_kind,page_name,device_type,source_name})
    return reply(200,{})
   }catch{return reply(400,{})}

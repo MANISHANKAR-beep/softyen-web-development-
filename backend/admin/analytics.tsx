@@ -321,6 +321,16 @@ export function Analytics({rows,token,reload}:{rows:OrderRow[],token:string,relo
     tab==='Conversion'?<Ring title="Cart outcomes" center={fmt(data.cart_sessions)} caption="cart visits" parts={[
      {name:'Ordered',n:closed-data.abandoned,colour:palette[1]},{name:'Abandoned',n:data.abandoned,colour:'#ce6444'},{name:'Still active',n:data.pending,colour:'#ffb71b'}]}/>:<Breakdown data={a}/>}
   </div>
+  {tab==='Traffic'&&current?.shopQR&&<section className="an-panel">
+   <h2>Shop QR code</h2>
+   <div className="buyerStats">
+    <div>Unique visitors<strong>{fmt(current.shopQR.visitors)}</strong></div>
+    <div>Menu visits<strong>{fmt(current.shopQR.visits)}</strong></div>
+    <div>Visits with an order<strong>{fmt(current.shopQR.ordered)}</strong></div>
+    <div>Paid conversion<strong>{rate(ratio(current.shopQR.paid,current.shopQR.visits))}</strong></div>
+   </div>
+   <p>{fmt(current.shopQR.paid)} of {fmt(current.shopQR.visits)} tracked QR visits led to a paid pickup. Repeat scans in one visit count once.</p>
+  </section>}
   <div className="an-two even">
    {tab==='Summary'&&<>{covered?<Journey data={data} open={()=>navigate('Conversion')}/>:<Hourly hours={a.hours}/>}<Products key={key} data={a}/></>}
    {tab==='Traffic'&&current&&<><Bars title="Traffic sources" values={current.sources} label="Visits"/><Bars title="Page views" values={current.pages} label="Views"/></>}

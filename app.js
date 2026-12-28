@@ -5,12 +5,6 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 function rs(n){return "₹"+n}
 function sget(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function sset(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-/* theme + nav */
-var root=document.documentElement,th=sget("softyen-theme");if(th)root.setAttribute("data-theme",th);
-var tb=$("#themebtn");if(tb)tb.addEventListener("click",function(){
-  var d=root.getAttribute("data-theme")==="dark"||(!root.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme: dark)").matches);
-  var n=d?"light":"dark";root.setAttribute("data-theme",n);sset("softyen-theme",n)});
-var nb=$("#navbtn"),nav=$("#nav");if(nb)nb.addEventListener("click",function(){nb.setAttribute("aria-expanded",nav.classList.toggle("open"))});
 /* item lookup */
 var ITEMS={};MENU.forEach(function(g){g.items.forEach(function(it){ITEMS[g.id+"|"+it[0]]={name:it[0],price:it[1],note:it[2]||"",group:g.title}})});
 /* cart */
@@ -79,20 +73,28 @@ function orderText(pay){
   var nm=($("#cname")||{value:""}).value.trim(),nt=($("#cnote")||{value:""}).value.trim(),ph=($("#cphone")||{value:""}).value.trim();
   if(nm)L.push("Name: "+nm);if(ph)L.push("Phone: "+ph);if(nt)L.push("Note: "+nt);if(pay)L.push("Payment: "+pay);return L.join("\n")}
 var fab=document.createElement("button");fab.className="cartfab";fab.hidden=true;fab.setAttribute("aria-label","Open order cart");document.body.appendChild(fab);
-var veil=document.createElement("div");veil.className="veil";veil.hidden=true;document.body.appendChild(veil);
-var dr=document.createElement("aside");dr.className="drawer";dr.setAttribute("aria-label","Your order");dr.setAttribute("aria-hidden","true");
+var dr=document.createElement("dialog");dr.className="drawer";dr.setAttribute("aria-label","Your order");
 dr.innerHTML='<div class="step" id="step1"><header><h2>Your order</h2><button class="iconbtn" id="cx" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list" id="clist"></div><div class="tot"><span>Total</span><span id="ctot"></span></div><input id="cname" placeholder="Your name *" aria-label="Your name (required)" aria-required="true" aria-describedby="cnerr" autocomplete="name" maxlength="60"><div id="cnerr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><input id="cphone" type="tel" inputmode="tel" placeholder="Phone number *" aria-label="Phone number (required)" aria-required="true" aria-describedby="cperr" autocomplete="tel" maxlength="16"><div id="cperr" class="muted" style="color:var(--cherry);min-height:1.1em" aria-live="polite"></div><textarea id="cnote" rows="3" placeholder="Write a note" aria-label="Write a note"></textarea><div class="acts" style="margin-top:.8rem"><button class="btn ghost" id="cclear" type="button">Clear</button><button class="btn" id="cadd" type="button">Add to cart</button><button class="btn" id="cpay" type="button">Continue to payment</button></div></div>'+
 '<div class="step" id="step2" hidden><header><h2>Payment</h2><button class="iconbtn" id="cx2" aria-label="Close" style="color:var(--fg);border-color:var(--fg)">\u2715</button></header><div class="list"><div class="tot" style="padding-top:0"><span>Amount to pay</span><span id="ctot2"></span></div><fieldset class="pickup-options"><legend>Pay at pickup</legend><label class="payopt"><input type="radio" name="pm" value="cash" checked><span>Cash<small>Pay at the counter</small></span></label><label class="payopt"><input type="radio" name="pm" value="upi"><span>UPI<small>Scan the QR code at the shop</small></span></label><label class="payopt"><input type="radio" name="pm" value="card"><span>Card<small>Tap or insert your credit or debit card</small></span></label></fieldset><p class="muted">Placing the order opens WhatsApp with your order ready to send. The shop confirms it with you there.</p></div><div class="acts"><button class="btn ghost" id="cback" type="button">Back</button><a class="btn" id="cwa" target="_blank" rel="noopener">Place order</a></div></div>';
 document.body.appendChild(dr);
-function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync()}
-function openCart(o){if(pending&&count())return;dr.classList.toggle("open",o);veil.hidden=!o;dr.setAttribute("aria-hidden",!o);if(o){if(window.showShopHours)window.showShopHours();step(1);$("#cx").focus()}}
-fab.addEventListener("click",function(){openCart(true)});veil.addEventListener("click",function(){openCart(false)});$("#cx").addEventListener("click",function(){openCart(false)});$("#cx2").addEventListener("click",function(){openCart(false)});
-document.addEventListener("keydown",function(e){if(e.key==="Escape")openCart(false)});
+function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n!==2;if(n===2)sync();if(dr.open)$(n===1?"#cx":"#cx2").focus()}
+function openCart(o){
+  if(pending&&count())return;
+  if(!o){dr.close();return}
+  if(window.showShopHours)window.showShopHours();
+  step(1);
+  if(!dr.open)dr.showModal();
+  $("#cx").focus();
+}
+dr.addEventListener("cancel",function(e){if(pending)e.preventDefault()});
+dr.addEventListener("click",function(e){if(e.target===dr&&e.clientX<dr.getBoundingClientRect().left)openCart(false)});
+fab.addEventListener("click",function(){openCart(true)});$("#cx").addEventListener("click",function(){openCart(false)});$("#cx2").addEventListener("click",function(){openCart(false)});
+
 $("#cclear").addEventListener("click",function(){cart={};save();$("#cnote").value="";sync()});
 $("#cadd").addEventListener("click",function(){openCart(false);var h=fab.innerHTML;fab.textContent="\u2713 Added to cart";setTimeout(sync,1400)});
 function phoneOk(v){var d=v.replace(/[\s\-()]/g,"");return /^(\+?91|0)?[6-9]\d{9}$/.test(d)}
 function needInfo(){var f=$("#cname"),p=$("#cphone"),nok=f.value.trim().length>0,pv=p.value.trim(),pok=phoneOk(pv);
-  f.classList.toggle("invalid",!nok);p.classList.toggle("invalid",!pok);
+  f.setAttribute("aria-invalid",!nok);p.setAttribute("aria-invalid",!pok);f.classList.toggle("invalid",!nok);p.classList.toggle("invalid",!pok);
   $("#cnerr").textContent=nok?"":"Please enter your name to continue.";
   $("#cperr").textContent=pok?"":(pv?"Please enter a valid 10-digit phone number.":"Please enter your phone number to continue.");
   if(!nok)f.focus();else if(!pok)p.focus();return !(nok&&pok)}
@@ -113,6 +115,12 @@ if(checkoutEnabled){
     feedback.textContent=livePickup?'Takeaway only. Pay at our Sowcarpet shop when you collect your order.':'Pay at pickup. This test order will appear in the preview dashboard only.';
     submit.hidden=false; $('#cback').hidden=false;
   }
+  var terms=document.createElement('a');
+  terms.href='policies.html#pickup';
+  terms.textContent='Pickup, cancellations and privacy';
+  terms.target='_blank';
+  terms.rel='noopener';
+  feedback.after(terms);
   resetPayment();
   $('#cpay').addEventListener('click',resetPayment);
   submit.onclick=async function(){
@@ -176,11 +184,20 @@ function sync(){
   if(!checkoutEnabled){var pm=($("input[name=pm]:checked")||{}).value||"Pay at the shop";$("#cwa").href="https://wa.me/"+SHOP.wa+"?text="+encodeURIComponent(orderText(pm));}
   $$(".row[data-id]").forEach(function(r){var c=cart[r.dataset.id];r.classList.toggle("in",!!c);var nn=$(".n",r);if(nn)nn.textContent=c?c.qty:0});
   if(n===0)openCart(false)}
-dr.addEventListener("click",function(e){var b=e.target.closest("[data-cart]");if(b){var c=cart[b.dataset.id];if(c)addItem(b.dataset.id,c,+b.dataset.cart)}});
+dr.addEventListener("click",function(e){
+  var b=e.target.closest("[data-cart]");if(!b)return;
+  var controls=$$("[data-cart]",dr),index=controls.indexOf(b),c=cart[b.dataset.id];
+  if(c)addItem(b.dataset.id,c,+b.dataset.cart);
+  if(dr.open)($$("[data-cart]",dr)[index]||$("#cx")).focus()
+});
 document.addEventListener("click",function(e){var b=e.target.closest("[data-add]");if(!b)return;var id=b.dataset.id;addItem(id,ITEMS[id],+b.dataset.add);if(+b.dataset.add>0&&b.classList.contains("btn")){var orig=b.textContent;b.textContent="\u2713 Added!";setTimeout(function(){b.textContent=orig},900)}});
 /* menu page */
 var mroot=$("#menu"),mspot=$("#menu-spot");
 if(mroot){
+  function thumbnail(source,width){
+    if(!mspot?.dataset.thumbs||!source.endsWith('.jpg'))return source;
+    return mspot.dataset.thumbs+width+'-'+source.split('/').pop().slice(0,-4)+'.webp'
+  }
   var GROUP_IMG={
     softy:["photos/06_nutty_mania.jpg","50% 35%"],
     passion:["photos/06_nutty_mania.jpg","50% 35%"],
@@ -214,7 +231,7 @@ if(mroot){
     if(tab!=="all"||q){mspot.innerHTML="";return}
     mspot.innerHTML='<div class="spot-wrap"><div class="spot-head"><h2>Visual favourites</h2><span class="muted">Tap to add right away</span></div><div class="crave-grid spot-grid">'+SPOT_PICKS.map(function(sp){
       var it=ITEMS[sp[0]];if(!it)return "";
-      return '<article class="crave-card"><div class="crave-img"><img src="'+sp[1]+'" alt="'+esc(it.name)+'" style="object-position:'+sp[2]+'" loading="lazy"><span class="crave-tag">'+esc(sp[3])+'</span></div><div class="crave-body"><small>'+esc(it.group)+'</small><h3>'+esc(it.name)+'</h3><div class="crave-foot"><span class="pr">'+rs(it.price)+'</span><button class="btn sm" data-add="1" data-id="'+esc(sp[0])+'">+ Add</button></div></div></article>';
+      return '<article class="crave-card"><div class="crave-img"><img src="'+thumbnail(sp[1],560)+'" alt="'+esc(it.name)+'" style="object-position:'+sp[2]+'" loading="lazy"><span class="crave-tag">'+esc(sp[3])+'</span></div><div class="crave-body"><small>'+esc(it.group)+'</small><h3>'+esc(it.name)+'</h3><div class="crave-foot"><span class="pr">'+rs(it.price)+'</span><button class="btn sm" data-add="1" data-id="'+esc(sp[0])+'">+ Add</button></div></div></article>';
     }).join("")+'</div></div>';
   }
   function draw(){
@@ -224,10 +241,11 @@ if(mroot){
       var rows=g.items.filter(function(it){return !q||(it[0]+" "+g.title+" "+(it[2]||"")).toLowerCase().indexOf(q)>-1});
       if(!rows.length)return;
       var gi=GROUP_IMG[g.id]||["photos/06_nutty_mania.jpg","50% 40%"];
-      h+='<section class="group" id="g-'+g.id+'"><div class="group-head"><img class="group-thumb" src="'+gi[0]+'" alt="'+esc(g.title)+'" style="object-position:'+gi[1]+'" loading="lazy"><h2>'+esc(g.title)+'</h2><span class="group-cnt">'+rows.length+(rows.length===1?" item":" items")+'</span></div><div class="rows">'+rows.map(function(it){var id=g.id+"|"+it[0];
+      h+='<section class="group" id="g-'+g.id+'"><div class="group-head"><img class="group-thumb" src="'+thumbnail(gi[0],160)+'" alt="'+esc(g.title)+'" style="object-position:'+gi[1]+'" loading="lazy"><h2>'+esc(g.title)+'</h2><span class="group-cnt">'+rows.length+(rows.length===1?" item":" items")+'</span></div><div class="rows">'+rows.map(function(it){var id=g.id+"|"+it[0];
         return '<div class="row" data-id="'+esc(id)+'"><div class="nm">'+esc(it[0])+(it[2]?'<small>'+esc(it[2])+'</small>':'')+'</div><span class="pr">'+rs(it[1])+'</span><div class="qty"><button class="minus" data-add="-1" data-id="'+esc(id)+'" aria-label="Remove one '+esc(it[0])+'">−</button><span class="n">0</span><button data-add="1" data-id="'+esc(id)+'" aria-label="Add '+esc(it[0])+'">+</button></div></div>'}).join("")+'</div></section>'});
     mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';savedShop?.hearts(mroot);sync()}
-  tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b)});draw()});
+  $$("button",tabsEl).forEach(function(x){x.setAttribute("aria-pressed",x.classList.contains("on"))});
+  tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});draw()});
   $("#search").addEventListener("input",function(e){q=e.target.value.trim().toLowerCase();draw()});
   draw();
 }

@@ -1,7 +1,7 @@
 -- Apply before enabling the storefront measurement handler. Only aggregated
 -- counts leave the private schema. The shop's reporting day is Asia/Kolkata.
 begin;
-create table softyen.web_events (
+create table if not exists softyen.web_events (
   event_id uuid primary key,
   visit uuid not null,
   browser uuid not null,
@@ -9,21 +9,24 @@ create table softyen.web_events (
   kind text not null check(kind in ('view','cart','checkout')),
   page text not null check(page in ('Home','Menu','Cakes','Galleria','About','Contact')),
   device text not null check(device in ('Phone','Desktop','Tablet')),
-  channel text not null check(channel in ('Direct','Search','Instagram','Facebook','WhatsApp','Referral'))
+  channel text not null
 );
-create index web_visit on softyen.web_events(visit,recorded);
-create index web_time on softyen.web_events(recorded);
-create table softyen.web_conversions (
+alter table softyen.web_events drop constraint if exists web_events_channel_check;
+alter table softyen.web_events add constraint web_events_channel_check
+  check(channel in ('Direct','Search','Instagram','Facebook','WhatsApp','Referral','Shop QR'));
+create index if not exists web_visit on softyen.web_events(visit,recorded);
+create index if not exists web_time on softyen.web_events(recorded);
+create table if not exists softyen.web_conversions (
   order_id uuid primary key references softyen.orders(id) on delete cascade,
   visit uuid not null, recorded timestamptz not null default now()
 );
-create index conversion_visit on softyen.web_conversions(visit);
-create index conversion_time on softyen.web_conversions(recorded);
+create index if not exists conversion_visit on softyen.web_conversions(visit);
+create index if not exists conversion_time on softyen.web_conversions(recorded);
 alter table softyen.web_events enable row level security;
 alter table softyen.web_conversions enable row level security;
 revoke all on softyen.web_events,softyen.web_conversions from public,anon,authenticated;
 
-create function public.record_store_event(event_id uuid, visit_id uuid, browser_id uuid,
+create or replace function public.record_store_event(event_id uuid, visit_id uuid, browser_id uuid,
   event_kind text, page_name text, device_type text, source_name text)
 returns void language plpgsql security definer set search_path='' as $$
 begin
@@ -41,14 +44,14 @@ end $$;
 
 -- Called by checkout only for a newly persisted receipt. Never accept a
 -- purchase, amount or payment status from the browser analytics endpoint.
-create function public.attribute_store_order(order_key uuid, visit_id uuid)
+create or replace function public.attribute_store_order(order_key uuid, visit_id uuid)
 returns void language sql security definer set search_path='' as $$
   insert into softyen.web_conversions(order_id,visit) values(order_key,visit_id) on conflict do nothing;
 $$;
 revoke all on function public.record_store_event(uuid,uuid,uuid,text,text,text,text),public.attribute_store_order(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.record_store_event(uuid,uuid,uuid,text,text,text,text),public.attribute_store_order(uuid,uuid) to service_role;
 
-create function public.store_insights(start_day date,end_day date)
+create or replace function public.store_insights(start_day date,end_day date)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;
 begin
@@ -93,6 +96,9 @@ begin
     'counts',(select jsonb_object_agg(bucket,to_jsonb(c)-'bucket') from counts c),
     'devices',(select jsonb_object_agg(device,n) from (select device,count(*) n from visits group by device) t),
     'sources',(select jsonb_object_agg(channel,n) from (select channel,count(*) n from visits group by channel) t),
+    'shopQR',(select jsonb_build_object('visits',count(*),'visitors',count(distinct browser),
+      'ordered',count(*) filter(where placed),'paid',count(*) filter(where paid))
+      from journey where channel='Shop QR'),
     'pages',(select jsonb_object_agg(page,n) from (select page,count(*) n from events where kind='view' group by page) t),
     'firstDay',(select (min(recorded) at time zone 'Asia/Kolkata')::date from softyen.web_events)
   ) into result;

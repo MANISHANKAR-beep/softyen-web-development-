@@ -50,6 +50,7 @@
 .an-card[aria-pressed=true] .an-delta{background:#fff4d4}
 .an-card[aria-pressed=true] .an-muted{color:#61391b}
 .an-muted,.an-panel p,.an-notes p{color:var(--muted);font-size:13px;font-weight:400}
+.an-two + .an-panel{margin-top:var(--gap)}
 .an-panel p{margin:12px 0 0;line-height:1.55}
 .an-panel{padding:clamp(17px,1.6vw,27px);font-size:14px}
 .an-panel h2{letter-spacing:-.5px}

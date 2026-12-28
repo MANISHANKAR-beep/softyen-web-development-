@@ -6,7 +6,7 @@ fs.rmSync('dist', {recursive: true, force: true})
 fs.mkdirSync(out, {recursive: true})
 for (const name of [
   'index.html', 'menu.html', 'cakes.html', 'galleria.html', 'about.html', 'contact.html',
-  'style.css', 'app.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor', 'customer',
+  'style.css', 'navigation.js', 'cones.js', 'data.js', 'cake-flourish.js', 'galleria.js', 'photos', 'vendor', 'customer',
   'logo.jpg', 'burger.jpg', 'pizza.jpg', 'sundae.jpg'
 ]) fs.cpSync(name, 'dist/' + name, {recursive: true})
 
@@ -19,6 +19,7 @@ fs.copyFileSync('backend/admin/alerts-sw.js', out + '/alerts-sw.js')
 fs.copyFileSync('backend/admin/style.css', out + '/style.css')
 fs.appendFileSync(out+'/style.css', '\n'+fs.readFileSync('backend/admin/analytics.css','utf8'))
 if (!url || !key) {
+  fs.copyFileSync('app.js','dist/app.js')
   console.warn('Dashboard configuration pending')
   html = html.replace(/<div id="root">.*<\/script>/,
     '<main class="auth"><section><h1>Softyen</h1><p>Dashboard setup is in progress. Please check back soon.</p></section></main>')
@@ -46,3 +47,9 @@ if(url && key){
       .replace('Your order goes straight to WhatsApp.','Place your order online and pay at pickup.'))
   }
 }
+require('./discovery.cjs')
+for (const file of ['dist/style.css','dist/admin/style.css']) {
+  const css=fs.readFileSync(file,'utf8')
+  fs.writeFileSync(file,require('esbuild').transformSync(css,{loader:'css',minify:true}).code)
+}
+require('./images.cjs')().catch(error=>{ console.error(error); process.exitCode=1 })

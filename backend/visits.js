@@ -7,6 +7,7 @@ const storage='softyen-insights-v1'
 
 function channel(){
   const tag=new URLSearchParams(location.search).get('utm_source')?.toLowerCase()
+  if(tag==='shop-qr' && page==='Menu')return 'Shop QR'
   if(['instagram','ig','facebook','fb','whatsapp','wa','google','bing'].includes(tag)){
     return ({instagram:'Instagram',ig:'Instagram',facebook:'Facebook',fb:'Facebook',wa:'WhatsApp',whatsapp:'WhatsApp'})[tag]||'Search'
   }
@@ -24,10 +25,12 @@ function session(){
   let state
   try{state=JSON.parse(localStorage.getItem(storage))}catch{}
   if(!state?.browser || !(state.expires>now))state={browser:crypto.randomUUID(),expires:now+90*86400000}
-  if(!state.visit||state.day!==day||now-state.last>=1800000){
+  const source=channel()
+  const qrEntry = source==='Shop QR' && state.source!=='Shop QR'
+  if(qrEntry||!state.visit||state.day!==day||now-state.last>=1800000){
     const ua=navigator.userAgent
     const tablet=/iPad|Tablet|Android(?!.*Mobile)/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
-    Object.assign(state,{visit:crypto.randomUUID(),day,source:channel(),device:tablet?'Tablet':/Mobi|iPhone/i.test(ua)?'Phone':'Desktop'})
+    Object.assign(state,{visit:crypto.randomUUID(),day,source,device:tablet?'Tablet':/Mobi|iPhone/i.test(ua)?'Phone':'Desktop'})
   }
   state.last=now
   localStorage.setItem(storage,JSON.stringify(state))

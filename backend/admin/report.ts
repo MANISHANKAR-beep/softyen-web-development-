@@ -4,7 +4,7 @@ export type OrderRow={created_at:string,receipt:{
 }}
 export type Counts={visits:number,visitors:number,views:number,browsed:number,carts:number,
   checkouts:number,buyers:number,paid:number,cart_sessions:number,pending:number,abandoned:number}
-export type Traffic={counts:Record<string,Counts>,pages:Record<string,number>|null,
+export type Traffic={shopQR?:{visits:number,visitors:number,ordered:number,paid:number},counts:Record<string,Counts>,pages:Record<string,number>|null,
   sources:Record<string,number>|null,devices:Record<string,number>|null,firstDay:string|null}
 export type Product={id:string,units:number,value:number}
 export const ist=(time:number|string)=>new Date((typeof time==='number'?time:Date.parse(time))+19800000).toISOString().slice(0,10)

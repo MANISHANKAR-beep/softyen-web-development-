@@ -7,7 +7,14 @@ let storefrontReady=false;
   try{if(sessionStorage.getItem(key))return}catch(e){}
   var events=["wheel","touchstart","pointerdown","keydown","focusin","pagehide","hashchange"];
   var frame,started=false;
-  function stop(){
+  var pause=document.createElement('button');
+  pause.className='stop-scroll';
+  pause.textContent='Stop scroll';
+  pause.setAttribute('aria-label','Stop scrolling');
+  pause.onclick=stop;
+  function stop(e){
+    if(e && e.target===pause && e.type!=="click")return;
+    pause.remove();
     cancelAnimationFrame(frame);
     events.forEach(function(type){removeEventListener(type,stop,true)});
     document.removeEventListener("visibilitychange",visibility);
@@ -19,6 +26,7 @@ let storefrontReady=false;
   function begin(){
     if(scrollY || location.hash || motion.matches || document.hidden)return stop();
     started=true;
+    document.body.appendChild(pause);
     try{sessionStorage.setItem(key,"1")}catch(e){}
     var previous=performance.now(),position=0;
     function move(now){
@@ -53,7 +61,11 @@ async function start(){
     const {entries,revision}=await response.json()
     if(entries)Object.assign(window,renderCatalog(window,entries),{revision})
   }catch{
-    document.body.prepend('Showing the saved menu. Prices and availability will be checked at checkout.')
+    const notice=document.createElement('p')
+    notice.className='wrap'
+    notice.setAttribute('role','status')
+    notice.textContent='Showing the saved menu. Prices and availability will be checked at checkout.'
+    document.querySelector('main').prepend(notice)
   }
   require('../app.js')
   storefrontReady=true;
