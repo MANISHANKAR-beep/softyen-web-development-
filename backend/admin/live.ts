@@ -50,3 +50,7 @@ export async function createAccount(token:string,ownerPassword:string,password:s
 export async function collectPayment(token:string,order_id:string,method:string){
  return (await post('/rest/v1/rpc/collect_softyen_payment',{order_id,method},token)).json()
 }
+
+export async function correctPayment(token:string,order_id:string,previous_method:string,method:string){
+ return (await post('/rest/v1/rpc/correct_softyen_payment',{order_id,previous_method,method},token)).json()
+}

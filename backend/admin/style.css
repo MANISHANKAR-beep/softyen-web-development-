@@ -112,3 +112,6 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .projection meter{width:100%;min-width:0;height:18px}
 .projection meter::-webkit-meter-optimum-value{background:#168678}
 @media print{.projection,.closeInfo{display:none}}
+.paymentFacts{padding:10px 12px;background:#fff2cc;border-radius:10px;color:#492711}
+.collection label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.collection select{min-height:44px}

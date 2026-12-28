@@ -6,7 +6,7 @@ import {Ordering} from "./ordering"
 import "../../data.js"
 import {Analytics} from "./analytics"
 import {refreshWorker, AlertPreference} from './alerts'
-import {createAccount,team,url,dashboard,collectPayment,manageOrder,signInAccount,logout} from './live'
+import {createAccount,team,url,dashboard,correctPayment,collectPayment,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
@@ -121,7 +121,20 @@ const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,U
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
-const method=(o:Order)=>methods[o.payment||'']||methods[o.pickupMethod||'']||'Pay at pickup'
+const choice=(o:Order)=>methods[o.pickupMethod||'']||(!paid(o)&&methods[o.payment||''])||'Not recorded'
+function PaymentControls({order:o,saving,submit}:{order:Order,saving:boolean,submit:(o:Order,value:string)=>void}){
+ const settled=paid(o)
+ const [editing,edit]=useState(false)
+ const [value,setValue]=useState(settled?o.payment||'':o.pickupMethod||o.payment||'')
+ if(settled&&!editing)return <button disabled={saving} onClick={()=>edit(true)}>Correct payment method</button>
+ return <div className="collection">
+ <label>Method used at counter<select aria-label={'Payment method '+code(o)} value={methods[value]?value:''} disabled={saving} onChange={e=>setValue(e.target.value)}>
+ <option value="" disabled>Choose method</option>
+ {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+ <button className="primary" disabled={saving||!methods[value]||(settled&&value===o.payment)} onClick={()=>submit(o,value)}>{settled?'Save correction':'Confirm payment'}</button>
+ {settled&&<button disabled={saving} onClick={()=>{setValue(o.payment||'');edit(false)}}>Cancel edit</button>}
+ </div>
+}
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
@@ -165,14 +178,19 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
   finally{lock(false)}
  }
  async function collect(o:Order,value:string){
-  if(saving||!methods[value]||!confirm('Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
+  const correction=paid(o)
+  if(saving||!methods[value]||!confirm(correction?
+    'Change '+code(o)+' from '+methods[o.payment||'']+' to '+methods[value]+'? The amount and payment time will stay the same.':
+    'Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
   lock(true)
   try{
-   const updated=url?await collectPayment(token,o.id,value):{...o,payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
+   const updated=correction
+    ? url?await correctPayment(token,o.id,o.payment!,value):{...o,payment:value}
+    : url?await collectPayment(token,o.id,value):{...o,pickupMethod:o.pickupMethod||(methods[o.payment||'']?o.payment:undefined),payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
    if(url)replace({...o,...updated})
    else setSample(old=>({...old,[o.id]:updated}))
-   notify(code(o)+' paid by '+methods[value]+'.')
-  }catch{notify('Could not confirm payment. Refresh and check the order.')}
+   notify(code(o)+(correction?' corrected to ':' paid by ')+methods[value]+'.')
+  }catch{notify('Payment update could not be verified. Refresh and check the order before retrying.')}
   finally{lock(false)}
  }
  const now=useMemo(()=>rows.filter(r=>day(r.created_at)===today),[rows,today])
@@ -208,20 +226,14 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
  {list.map(({receipt:o,created_at})=><details key={o.id} id={'order-'+o.id}><summary className="grid">
  <b>{code(o)}</b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
- <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{method(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
- <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · {method(o)} · Ordered {date(created_at)} IST
+ <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:'Chose '+choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
+ <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
+ <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
  {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
  {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
- {(!owner||o.status==='confirmed')&&o.paymentStatus==='unpaid'&&
- <div className="collection">
- <label>Collected by<select aria-label={'Payment method '+code(o)} defaultValue={o.pickupMethod||o.payment||''} disabled={saving}>
- {!o.pickupMethod&&!methods[o.payment||'']&&<option value={o.payment||''} disabled>Choose method</option>}
- {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
- <button className="primary" disabled={saving} onClick={e=>{
- const value=e.currentTarget.parentElement!.querySelector('select')!.value
- if(!methods[value])notify('Choose the method used at pickup.')
- else void collect(o,value)
- }}>Mark as paid</button></div>}{owner&&page===1&&<div className="orderActions">
+ {(o.status==='confirmed'||(!owner&&!o.status))&&(o.paymentStatus==='unpaid'||(paid(o)&&methods[o.payment||'']))&&
+ <PaymentControls key={[o.id,o.paymentStatus,o.payment].join(':')} order={o} saving={saving} submit={collect}/>}
+ {owner&&page===1&&<div className="orderActions">
  {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
  {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
  <button disabled={saving} onClick={()=>act(o,'delete')}>Delete order</button></>}
