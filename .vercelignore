@@ -7,6 +7,9 @@ backend/*.ts
 !backend/menu.ts
 backend/*.cjs
 !backend/build-site.cjs
+!backend/discovery.cjs
+!backend/qr.cjs
+!backend/images.cjs
 supabase/
 dist/
 backend/ops/
