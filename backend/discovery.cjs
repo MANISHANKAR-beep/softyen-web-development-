@@ -20,7 +20,7 @@ const pages = {
   contact: ['Visit Softyen | Amman Koil Street, Sowcarpet, Chennai',
     'Get directions to Softyen at 82 Amman Koil Street, Kondithope, Sowcarpet, Chennai 600001. Call +91 96770 25238 about your takeaway order.', 'logo.jpg'],
   policies: ['Pickup, Payment, Terms & Privacy | Softyen Chennai',
-    'Check takeaway, cancellation and payment terms, ask about ingredients and learn how Softyen uses your order details.', 'logo.jpg']
+    'Check takeaway, cancellation and payment terms and learn how Softyen uses your order details.', 'logo.jpg']
 }
 const shop = {
   '@type': ['Bakery','IceCreamShop'], '@id': origin+'/#shop', name: 'Softyen',
@@ -36,7 +36,9 @@ const shop = {
 }
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
 const urls=[]
-const links = '<div class="wrap policy-links">'+(licence ? '<strong>FSSAI '+licence+'</strong>' : '')+'<a href="policies.html#pickup">Pickup &amp; cancellations</a><a href="policies.html#terms">Terms &amp; payment</a><a href="policies.html#allergens">Allergens</a><a href="policies.html#privacy">Privacy</a></div>'
+const links = '<div class="wrap policy-links">'+(licence ? '<strong>FSSAI '+licence+'</strong>' : '')+'<a href="policies.html#privacy">Privacy Policy</a><a href="policies.html#pickup">Pickup Policy</a><a href="policies.html#terms">Terms &amp; Conditions</a></div>'
+const year = new Date().toLocaleDateString('en-IN',{year:'numeric',timeZone:'Asia/Kolkata'})
+const copyright = '<small class="copyright">© <span data-year>'+year+'</span> Softyen. All rights reserved.</small>'
 const contact=fs.readFileSync('dist/contact.html','utf8')
 const policy=contact.slice(0,contact.indexOf('<main'))+fs.readFileSync('backend/policies.html','utf8')+contact.slice(contact.indexOf('<footer'),contact.indexOf('</footer>'))+'</footer></body></html>'
 fs.writeFileSync('dist/policies.html',policy.replace(' aria-current="page"',''))
@@ -58,7 +60,7 @@ for (const [name,[title,description,image]] of Object.entries(pages)) {
     '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':graph})+'</script>'
   ]
   if(name==='index' && verification) metadata.push('<meta name="google-site-verification" content="'+verification+'">')
-  let html=fs.readFileSync(file,'utf8').replace(/<title>.*?<\/title>/,metadata.join('\n')).replace('</footer>',links+'</footer>')
+  let html=fs.readFileSync(file,'utf8').replace(/<title>.*?<\/title>/,metadata.join('\n')).replace('</footer>',links+copyright+'</footer>')
   // Reserve space while the live catalogue loads.
   if(name==='menu'){
     const catalog={}

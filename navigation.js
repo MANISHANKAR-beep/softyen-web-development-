@@ -6,6 +6,8 @@ try {
   if (saved === 'dark' || saved === 'light') theme.dataset.theme = saved
 } catch {}
 document.addEventListener('DOMContentLoaded', () => {
+  const year = document.querySelector('footer [data-year]')
+  if (year) year.textContent = new Date().toLocaleDateString('en-IN', {year:'numeric', timeZone:'Asia/Kolkata'})
   const button = document.getElementById('navbtn')
   const links = document.getElementById('nav')
   function expand(open) {
