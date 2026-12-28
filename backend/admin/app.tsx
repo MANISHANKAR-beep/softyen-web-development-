@@ -146,7 +146,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const [sample,setSample]=useState<Record<string,Order>>({})
  const historyRows=useMemo(()=>url?source:source.map(r=>({...r,receipt:sample[r.receipt.id]||r.receipt})),[source,sample])
  const todayPayments=useMemo(()=>owner&&page===0?ledger(historyRows,[today],[]):null,[owner,page,historyRows,today])
- const rows=historyRows.filter(r=>r.receipt.status!=='deleted'&&r.receipt.status!=='cancelled')
+ const rows=useMemo(()=>historyRows.filter(r=>r.receipt.status!=='deleted'&&r.receipt.status!=='cancelled'),[historyRows])
  async function act(o:Order,operation:'cancel'|'delete'|'restore'){
   const verb={cancel:'Cancel',delete:'Delete',restore:'Restore'}[operation]
   const explanation={
@@ -175,8 +175,8 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
   }catch{notify('Could not confirm payment. Refresh and check the order.')}
   finally{lock(false)}
  }
- const now=rows.filter(r=>day(r.created_at)===today)
- const bookings=rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!))
+ const now=useMemo(()=>rows.filter(r=>day(r.created_at)===today),[rows,today])
+ const bookings=useMemo(()=>rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!)),[rows])
  const next=bookings.filter(r=>Date.parse(r.receipt.pickup!)>=Date.now())
  const archive=owner&&page===1&&(filter==='Cancelled'||filter==='Deleted')
  const candidates=archive?historyRows.filter(r=>r.receipt.status===filter.toLowerCase()):rows
@@ -257,13 +257,21 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&<Staff token={token}/>}
  {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>
-
+ <section><h2>Menu QR code</h2><p>Open the counter card and choose Print to print on A5 or save as PDF.</p><div className="row"><a href="/shop-qr.html" target="_blank" rel="noopener">Open counter card ↗</a><a href="/shop-qr.svg" download="Softyen-menu.svg">Download QR (SVG)</a></div></section>
 
  <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
  {url&&!owner&&page===1&&<AlertPreference token={token}/>}
  <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
 }
 function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){
+ const counts=useMemo(()=>{
+  const byDay=new Map<string,number>()
+  for(const row of bookings){
+   const date=day(row.receipt.pickup!)
+   byDay.set(date,(byDay.get(date)||0)+1)
+  }
+  return byDay
+ },[bookings])
  const month=chosen.slice(0,7)
  const start=new Date(month+'-01T00:00Z')
  function shift(n:number){const d=new Date(start);d.setUTCMonth(d.getUTCMonth()+n);choose(day(d.getTime()))}
@@ -273,7 +281,7 @@ function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>voi
  {Array.from({length:31},(_,i)=>{
  const key=day(start.getTime()+i*86400000)
  if(!key.startsWith(month))return null
- const n=bookings.filter(r=>day(r.receipt.pickup!)===key).length
+ const n=counts.get(key)||0
  return <button key={key} aria-label={key+' · '+n+' pickups'} className={key===chosen?'selected':''} onClick={()=>choose(key)}>{i+1}{n>0&&<em>{n}</em>}</button>
  })}</div></>
 }

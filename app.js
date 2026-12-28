@@ -182,7 +182,7 @@ function sync(){
   var h="";for(var k in cart){var c=cart[k];h+='<div class="line"><div class="t"><b>'+esc(c.name)+'</b><small>'+rs(c.price)+' each'+(c.note?' \u00B7 '+esc(c.note):'')+'</small></div><div class="qty" style="display:flex"><button data-cart="-1" data-id="'+esc(k)+'" aria-label="Remove one">\u2212</button><span class="n" style="display:inline-block">'+c.qty+'</span><button data-cart="1" data-id="'+esc(k)+'" aria-label="Add one">+</button></div></div>'}
   $("#clist").innerHTML=h||'<p class="empty">Your cart is empty.</p>';$("#ctot").textContent=rs(total());$("#ctot2").textContent=rs(total());
   if(!checkoutEnabled){var pm=($("input[name=pm]:checked")||{}).value||"Pay at the shop";$("#cwa").href="https://wa.me/"+SHOP.wa+"?text="+encodeURIComponent(orderText(pm));}
-  $$(".row[data-id]").forEach(function(r){var c=cart[r.dataset.id];r.classList.toggle("in",!!c);var nn=$(".n",r);if(nn)nn.textContent=c?c.qty:0});
+  $$(".row[data-id]").forEach(function(r){var c=cart[r.dataset.id];r.classList.toggle("in",!!c);var nn=$(".n",r);var amount=String(c?c.qty:0);if(nn&&nn.textContent!==amount)nn.textContent=amount});
   if(n===0)openCart(false)}
 dr.addEventListener("click",function(e){
   var b=e.target.closest("[data-cart]");if(!b)return;
@@ -246,7 +246,14 @@ if(mroot){
     mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';savedShop?.hearts(mroot);sync()}
   $$("button",tabsEl).forEach(function(x){x.setAttribute("aria-pressed",x.classList.contains("on"))});
   tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});draw()});
-  $("#search").addEventListener("input",function(e){q=e.target.value.trim().toLowerCase();draw()});
+  var searchFrame;
+  $("#search").addEventListener("input",function(e){
+    var next=e.target.value.trim().toLowerCase();
+    if(q===next)return;
+    q=next;
+    cancelAnimationFrame(searchFrame);
+    searchFrame=requestAnimationFrame(draw);
+  });
   draw();
 }
 /* site-wide creative food backdrop and confetti */

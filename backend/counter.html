@@ -10,15 +10,17 @@
 @page{size:A5 portrait;margin:0}
 body{background:#f7eee3;padding:24px 12px;color:#512819;text-align:center}
 main{container-type:inline-size;width:min(100%,33rem);margin:auto}
-article{position:relative;isolation:isolate;overflow:hidden;padding:6cqw 4cqw 5cqw;border:1cqw solid #512819;border-radius:6cqw;background:#fff5d9}
+article{position:relative;isolation:isolate;overflow:hidden;padding:4cqw 4cqw 4cqw;border:1cqw solid #512819;border-radius:6cqw;background:#fff5d9}
 .wave{position:absolute;z-index:-1;width:100%;inset:0 0 auto}
-.logo{display:block;width:28cqw;height:auto;margin:auto auto 9cqw;border:0.7cqw solid #512819;box-shadow:0 1cqw #512819;border-radius:4cqw;transform:rotate(-4deg)}
+.logo{display:block;width:22cqw;height:auto;margin:auto auto 2cqw;border:0.7cqw solid #512819;box-shadow:0 1cqw #512819;border-radius:4cqw;transform:rotate(-4deg)}
 h1{font:400 9.4cqw/1 var(--display);letter-spacing:-.015em}
 p{font-weight:800;font-size:4.1cqw;margin:2cqw 0 4cqw}
-.code{display:block;width:55cqw;aspect-ratio:1;margin:auto;background:#fff;padding:1cqw;border:.75cqw solid #512819;border-radius:4cqw;box-shadow:1.2cqw 1.2cqw #512819}
-a{display:block;width:fit-content;font:400 4.7cqw/1.25 var(--display);margin:5cqw auto 4cqw;text-decoration:none;background:#ffa8b6;border:0.6cqw solid #512819;border-radius:10cqw;padding:1cqw 5cqw;transform:rotate(-2deg)}
-footer{font-size:3.6cqw;font-weight:800;border-top:.5cqw dashed #c6966b;padding-top:3cqw}
-@media print{html,body{padding:0;margin:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:133mm;margin:8mm auto}}
+.code{display:block;width:51cqw;aspect-ratio:1;margin:auto;background:#fff;padding:1cqw;border:.75cqw solid #512819;border-radius:4cqw;box-shadow:1.2cqw 1.2cqw #512819}
+a{display:block;width:fit-content;font:400 4.7cqw/1.25 var(--display);margin:4cqw auto 0;text-decoration:none;background:#ffa8b6;border:0.6cqw solid #512819;border-radius:10cqw;padding:1cqw 5cqw;transform:rotate(-2deg)}
+.treats{display:flex;align-items:center;justify-content:center;gap:1cqw;margin:3cqw auto 2cqw}
+.treats img{width:26cqw;height:26cqw;border-radius:50%;object-fit:cover;border:.65cqw solid #512819;box-shadow:0 1cqw #512819}
+.treats svg{width:32cqw;height:32cqw}
+@media print{html,body{padding:0;margin:0;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:129mm;margin:6mm auto}}
 </style>
 </head>
 <body>
@@ -30,11 +32,25 @@ footer{font-size:3.6cqw;font-weight:800;border-top:.5cqw dashed #c6966b;padding-
 <use href="#spark" x="294" y="8"/><use href="#spark" transform="translate(82 -5) scale(.55)"/><use href="#spark" transform="translate(382 2) scale(.55)"/>
 </g></svg>
 <img class="logo" src="logo.jpg" alt="Softyen">
+<div class="treats">
+<img src="photos/gallery/thumb/01-biscoff-caramel.webp" alt="Biscoff cake">
+<svg viewBox="0 0 500 500" role="img" aria-label="Vanilla, chocolate and twist cones">
+<defs>
+<clipPath id="v"><rect width="170" height="500"/></clipPath>
+<clipPath id="t"><rect x="170" width="152.5" height="500"/></clipPath>
+<clipPath id="c"><rect x="322.5" width="177.5" height="500"/></clipPath>
+</defs>
+<image href="photos/softyen-swirl.webp" width="500" height="500" transform="rotate(-15 92 410) translate(50 60)" clip-path="url(#v)"/>
+<image href="photos/softyen-swirl.webp" width="500" height="500" transform="rotate(15 400 410) translate(114 60)" clip-path="url(#t)"/>
+<image href="photos/softyen-swirl.webp" width="500" height="500" transform="translate(-146 0)" clip-path="url(#c)"/>
+</svg>
+<img src="photos/gallery/thumb/06-dark-chocolate.webp" alt="Chocolate cake">
+</div>
 <h1>{title}</h1>
 <p>{description}</p>
 <img class="code" src="{file}.svg" alt="QR code for {title}">
 <a href="{url}">{label}</a>
-<footer>82 Amman Koil Street · Sowcarpet, Chennai</footer>
+
 </article></main>
 </body>
 </html>

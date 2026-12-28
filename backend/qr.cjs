@@ -14,7 +14,7 @@ module.exports = function printCards(origin) {
     fs.writeFileSync('dist/'+file+'.html',html)
   }
   card('shop-qr',origin+'/menu.html?utm_source=shop-qr#tabs','Scan for the menu',
-    'Order here and pay at the counter.','Takeaway only')
+    'Order here and pay at the counter.','A swirl, a slice, or both?')
   const link=process.env.GOOGLE_REVIEW_URL?.trim()
   if(link){
     const review=new URL(link)
