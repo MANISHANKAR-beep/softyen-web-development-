@@ -1,3 +1,5 @@
+import {Galleria} from './gallery'
+import {Images} from 'lucide-react'
 import {Preferences} from './reliability'
 import {ledger,ist as day,shift} from './report'
 import {PaymentPie,Customers,Reports,Activity,ShopNews} from './business'
@@ -116,8 +118,8 @@ function App(){
  </form></div>
  return <Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
 }
-const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity']
-const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History]
+const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity','Galleria']
+const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History,Images]
 const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
@@ -266,6 +268,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===8&&<CustomerDesk rows={historyRows} token={token}/>}
  {owner&&page===9&&<Reports frequency={reportLink?.[2]} initial={reportDate} rows={historyRows} today={today}/>}
  {owner&&page===10&&<Activity token={token}/>}
+ {owner&&page===11&&<Galleria token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&<Staff token={token}/>}
  {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>

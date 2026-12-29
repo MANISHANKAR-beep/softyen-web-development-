@@ -1,8 +1,57 @@
 (function(){
-var items=[].slice.call(document.querySelectorAll('.gitem'));
+var config=document.querySelector('meta[name="pickup-api"]');
+if(config){
+  var base=config.content.split('/functions/')[0];
+  var pending=fetch(base+'/rest/v1/softyen_gallery?order=created_at.desc,file.asc',{
+    headers:{apikey:config.dataset.key},cache:'no-store',signal:AbortSignal.timeout(10000)
+  }).then(function(response){
+    if(!response.ok)throw Error();
+    return response.json();
+  }).catch(function(){return null});
+}
+function setup(){
+var source=document.getElementById('gallery-source');
+var items=Array.from((source?source.content:document).querySelectorAll('.gitem'));
 var tabs=document.getElementById('gtabs');
 var lb=document.getElementById('lb'),img=document.getElementById('lb-img'),cap=document.getElementById('lb-cap'),cnt=document.getElementById('lb-count');
 var cur=0,last=null,tx=null;
+var grid=document.getElementById('gallery');
+if(config){
+  var originals=new Map(items.map(function(item){return [item.dataset.full.split('/').pop(),item]}));
+  var template=items[0];
+  grid.replaceChildren();
+  grid.setAttribute('aria-busy','true');
+  pending.then(function(rows){
+    if(!rows)throw Error();
+    items=rows.map(function(row,index){
+      var li=(originals.get(row.file)||template).cloneNode(true),picture=li.querySelector('img');
+      var uploaded=row.file.startsWith('upload-');
+      var full=uploaded?base+'/storage/v1/object/public/softyen-gallery/'+row.file:'photos/gallery/'+row.file;
+      li.dataset.full=full;
+      li.dataset.cat=row.category;
+      li.dataset.title=row.title;
+      li.querySelector('button').setAttribute('aria-label','Open '+row.title);
+      if(uploaded){
+        picture.removeAttribute('srcset');
+        picture.removeAttribute('sizes');
+        picture.classList.add('uploaded-photo');
+      }
+      picture.loading=index===0?'eager':'lazy';
+      picture.fetchPriority=index===0?'high':'auto';
+      picture.src=uploaded?full.replace('/upload-','/upload-thumb-'):'photos/gallery/thumb/'+row.file;
+      picture.alt=row.title;
+      var label=document.createElement('span');
+      label.textContent=row.title;
+      li.querySelector('button').append(label);
+      return li;
+    });
+    grid.replaceChildren(...items);
+    if(!items.length)grid.textContent='No photos yet.';
+    tabs.querySelector('.on').click();
+  }).catch(function(){
+    grid.textContent='Photos could not load. Please refresh to try again.';
+  }).finally(function(){grid.removeAttribute('aria-busy')});
+}
 if(tabs)Array.from(tabs.children).forEach(b=>b.setAttribute("aria-pressed",b.classList.contains("on")));
 function vis(){return items.filter(function(i){return !i.hidden});}
 if(tabs)tabs.addEventListener('click',function(e){
@@ -56,4 +105,7 @@ lb.addEventListener('touchend',function(e){
   var dx=e.changedTouches[0].clientX-tx;tx=null;
   if(Math.abs(dx)>50)show(cur+(dx<0?1:-1));
 });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);
+else setup();
 })();

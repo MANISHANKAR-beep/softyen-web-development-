@@ -12,7 +12,13 @@ module.exports = async function responsiveImages(){
   const path='dist/galleria.html'
   const html=fs.readFileSync(path,'utf8').replace(/src="photos\/gallery\/thumb\/([^"]+\.webp)"/g,
     (src,file)=>src+' srcset="photos/small/'+file+' 360w, '+gallery+'/'+file+' 720w" sizes="'+sizes+'"')
-  fs.writeFileSync(path,html.replace('loading="lazy"','fetchpriority="high"'))
+  // Keep static photos inert until the current list (including removals) arrives.
+  const optimized=html.includes('name="pickup-api"')?html
+    .replace('<script src="galleria.js"></script>','')
+    .replace('</head>','<script async src="galleria.js"></script></head>')
+    .replace(/(<ul class="gallery" id="gallery">)([\s\S]*?)<\/ul>/,
+      '<template id="gallery-source">$2</template>$1</ul>'):html
+  fs.writeFileSync(path,optimized.replace('loading="lazy"','fetchpriority="high"'))
   for (const file of fs.readdirSync('photos').filter(f=>f.endsWith('.jpg'))){
     const source=sharp('photos/'+file).autoOrient()
     // Thumbnails use the same aspect ratio and object position as the original.

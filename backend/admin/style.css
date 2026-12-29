@@ -115,3 +115,16 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .paymentFacts{padding:10px 12px;background:#fff2cc;border-radius:10px;color:#492711}
 .collection label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .collection select{min-height:44px}
+
+.photoDesk form,.photoGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:18px;align-items:end}
+.photoDesk form{margin-top:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.photoDesk label{display:grid;gap:7px;font-size:14px;font-weight:600;min-width:0}
+.photoDesk input,.photoDesk select{width:100%;min-width:0;height:46px;padding:10px;background:white;border:1px solid #e4d5c8;border-radius:10px;font:400 16px system-ui}
+.photoGrid article{background:white;min-width:0;padding:14px;display:grid;gap:12px;border:1px solid #eaded2;border-radius:18px}
+.photoGrid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
+.photoDesk button:not(.link){display:flex;align-items:center;justify-content:center;gap:5px;background:#ffb813;font-weight:700;border-radius:10px;padding:10px 14px;min-height:44px;color:#391f13}
+.photoDesk button.remove{background:#fff1ed;color:#9b3320}
+.photoDesk button:disabled{opacity:.55;cursor:default}
+.photoDesk [role=status]:not(:empty){position:sticky;top:8px;z-index:1;padding:12px;background:#fff1ca;border-radius:10px;overflow-wrap:anywhere}
+.photoGrid{margin-top:14px}
+.photoGrid .between{flex-wrap:wrap}
