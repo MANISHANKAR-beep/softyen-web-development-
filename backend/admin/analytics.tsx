@@ -321,15 +321,23 @@ export function Analytics({rows,token,reload}:{rows:OrderRow[],token:string,relo
     tab==='Conversion'?<Ring title="Cart outcomes" center={fmt(data.cart_sessions)} caption="cart visits" parts={[
      {name:'Ordered',n:closed-data.abandoned,colour:palette[1]},{name:'Abandoned',n:data.abandoned,colour:'#ce6444'},{name:'Still active',n:data.pending,colour:'#ffb71b'}]}/>:<Breakdown data={a}/>}
   </div>
-  {tab==='Traffic'&&current?.shopQR&&<section className="an-panel">
-   <h2>Shop QR code</h2>
-   <div className="buyerStats">
-    <div>Unique visitors<strong>{fmt(current.shopQR.visitors)}</strong></div>
-    <div>Menu visits<strong>{fmt(current.shopQR.visits)}</strong></div>
-    <div>Visits with an order<strong>{fmt(current.shopQR.ordered)}</strong></div>
-    <div>Paid conversion<strong>{rate(ratio(current.shopQR.paid,current.shopQR.visits))}</strong></div>
+  {tab==='Traffic'&&<section className="an-panel">
+   <h2>Menu QR code</h2>
+   <div className="qr-tools">
+    <a href="/shop-qr.html" target="_blank" rel="noopener"><img width="100" height="100" src="/shop-qr.svg" alt="Open menu QR poster"/></a>
+    <div><a href="/shop-qr.html" target="_blank" rel="noopener">Open printable poster ↗</a><p>Print at A5 or save as PDF.</p><a href="/shop-qr.svg" download="Softyen-menu.svg">Download QR (SVG)</a></div>
    </div>
-   <p>{fmt(current.shopQR.paid)} of {fmt(current.shopQR.visits)} tracked QR visits led to a paid pickup. Repeat scans in one visit count once.</p>
+   {current?.shopQR?<><h3>Shop QR code</h3>
+   <div className="buyerStats">
+    <div>Unique browsers<strong>{fmt(current.shopQR.visitors)}</strong></div>
+    <div>Tracked visits<strong>{fmt(current.shopQR.visits)}</strong></div>
+    <div>Visits with an order<strong>{fmt(current.shopQR.ordered)}</strong></div>
+    <div>Paid orders<strong>{fmt(current.shopQR.paidOrders)}</strong></div>
+    <div>Paid sales<strong>₹{(current.shopQR.paidPaise/100).toLocaleString('en-IN')}</strong></div>
+    <div>Paid conversion<strong>{current.shopQR.visits?(100*current.shopQR.paid/current.shopQR.visits).toFixed(2)+'%':'—'}</strong></div>
+   </div>
+   <p>{fmt(current.shopQR.paid)} of {fmt(current.shopQR.visits)} tracked QR visits led to a paid pickup. Repeat opens within a session count once. Sessions reset after 30 minutes of inactivity or at midnight IST.</p>
+   <p>Based on visits to the tagged menu link during this period. Shared links can count and privacy settings can block tracking. Sales exclude cancelled and deleted orders.</p></>:<p>QR statistics unavailable for this period.</p>}
   </section>}
   <div className="an-two even">
    {tab==='Summary'&&<>{covered?<Journey data={data} open={()=>navigate('Conversion')}/>:<Hourly hours={a.hours}/>}<Products key={key} data={a}/></>}

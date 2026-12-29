@@ -60,7 +60,7 @@ export function showReceipt(receipt, order, cart) {
       <button class="sy-done" type="button">Done</button>
     </div>`
   const find = selector => bill.querySelector(selector)
-  find('.sy-ref').textContent = 'Order #' + receipt.id.slice(0, 6).toUpperCase()
+  find('.sy-ref').textContent = 'Order #' + (receipt.orderNumber ?? receipt.id.slice(0, 6).toUpperCase())
   const placed = new Date(receipt.placedAt || Date.now())
   find('.sy-placed').textContent = stamp(placed)
   find('.sy-placed').dateTime = placed.toISOString()

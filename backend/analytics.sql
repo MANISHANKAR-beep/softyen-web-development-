@@ -74,9 +74,11 @@ begin
       max(recorded)<=now()-interval '30 minutes' idle
     from events group by visit,browser
   ), journey as (
-    select v.*,p.placed,p.paid from visits v cross join lateral (
+    select v.*,p.placed,p.paid,p.paid_orders,p.paid_paise from visits v cross join lateral (
       select count(*)>0 placed, coalesce(bool_or(o.receipt->>'status'='confirmed'
-        and o.receipt->>'paymentStatus'='paid'),false) paid
+        and o.receipt->>'paymentStatus'='paid'),false) paid,
+        count(*) filter(where o.receipt->>'status'='confirmed' and o.receipt->>'paymentStatus'='paid') paid_orders,
+        sum((o.receipt->>'totalPaise')::bigint) filter(where o.receipt->>'status'='confirmed' and o.receipt->>'paymentStatus'='paid') paid_paise
       from softyen.web_conversions c join softyen.orders o on c.order_id=o.id
       where c.visit=v.visit and o.receipt->>'status'<>'deleted'
     ) p
@@ -97,6 +99,7 @@ begin
     'devices',(select jsonb_object_agg(device,n) from (select device,count(*) n from visits group by device) t),
     'sources',(select jsonb_object_agg(channel,n) from (select channel,count(*) n from visits group by channel) t),
     'shopQR',(select jsonb_build_object('visits',count(*),'visitors',count(distinct browser),
+      'paidOrders',coalesce(sum(paid_orders),0),'paidPaise',coalesce(sum(paid_paise),0),
       'ordered',count(*) filter(where placed),'paid',count(*) filter(where paid))
       from journey where channel='Shop QR'),
     'pages',(select jsonb_object_agg(page,n) from (select page,count(*) n from events where kind='view' group by page) t),

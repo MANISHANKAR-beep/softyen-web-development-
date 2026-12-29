@@ -4,7 +4,7 @@ import {outlook,purchasing,ledger,OrderRow,methods,range,shift,startMonth,ist} f
 import {post} from './live'
 import writeExcel from 'write-excel-file/browser'
 
-type Rows=(OrderRow & {receipt:{id:string,name?:string}})[]
+type Rows=(OrderRow & {receipt:{id:string,orderNumber?:number,name?:string}})[]
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})
 const code=(s:string)=>'#'+s.slice(0,6).toUpperCase()
@@ -42,7 +42,7 @@ export function Customers({rows}:{rows:Rows}){
  <select aria-label="Customers per page" value={size} onChange={e=>{resize(+e.target.value);move(0)}}>{[25,50,100].map(n=><option key={n} value={n}>{n} per page</option>)}</select>
  <button disabled={page===0} onClick={()=>move(page-1)}>Previous</button><button disabled={(page+1)*size>=list.length} onClick={()=>move(page+1)}>Next</button></div>}
  {list.slice(page*size,(page+1)*size).map(([phone,orders])=><details key={phone}><summary className="row"><div><b>{orders[0].receipt.name||'Guest'}</b><br/>{phone}</div><span>{orders.length} {orders.length===1?'order':'orders'}</span><b>{money(orders.reduce((v,{receipt:o})=>v+(o.paymentStatus==='paid'&&o.status==='confirmed'?o.totalPaise:0),0))}</b><ChevronDown/></summary>
- {orders.map(({receipt:o,created_at})=><div key={o.id} className="purchase"><b>{code(o.id)} · {date(created_at)}</b><div>{o.items.map(i=>i.quantity+' × '+i.id.split('|').at(-1)).join(', ')}</div>{money(o.totalPaise)} · {o.status==='cancelled'?'Cancelled':o.paymentStatus==='paid'?'Paid · '+(methods[o.payment||'']||'Other'):'Awaiting payment'}</div>)}</details>)}
+ {orders.map(({receipt:o,created_at})=><div key={o.id} className="purchase"><b>{o.orderNumber?'#'+o.orderNumber:code(o.id)} · {date(created_at)}</b><div>{o.items.map(i=>i.quantity+' × '+i.id.split('|').at(-1)).join(', ')}</div>{money(o.totalPaise)} · {o.status==='cancelled'?'Cancelled':o.paymentStatus==='paid'?'Paid · '+(methods[o.payment||'']||'Other'):'Awaiting payment'}</div>)}</details>)}
  {!list.length&&<p>No matching customers.</p>}
  </section>
 }
@@ -74,7 +74,7 @@ export function Reports({rows,today,initial,frequency}:{frequency?:string,rows:R
  {[[names,...lines],[['Payment method','Paid orders','Collected'],...mix]].map((table,i)=><div className="reportScroll" key={i}><table><thead><tr>{table[0].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{table.slice(1).map(row=><tr key={row[0]}>{row.map((x,j)=><td key={j}>{x.toLocaleString('en-IN')}</td>)}</tr>)}</tbody></table></div>)}
  </section>
 }
-type Entry={actor:string,action:string,created_at:string,order_id:string,amount:number,method:string}
+type Entry={order_number?:number,actor:string,action:string,created_at:string,order_id:string,amount:number,method:string}
 export function Activity({token}:{token:string}){
  const [items,set]=useState<Entry[]>(),[error,fail]=useState(false),[page,go]=useState(0),[revision,refresh]=useState(0)
  useEffect(()=>{let active=true;fail(false);set(undefined)
@@ -82,7 +82,7 @@ export function Activity({token}:{token:string}){
  return ()=>{active=false}},[page,revision,token])
  return <section className="biz"><div className="between"><h2>Order and payment activity</h2><button onClick={()=>{go(0);refresh(n=>n+1)}}>Refresh</button></div>
  <p>Owner and staff actions · Chennai time</p>
- {error?'Activity unavailable. Try refreshing.':!items?'Loading…':!items.length?'No recorded actions.':items.slice(0,25).map((x,i)=><div className="row" key={i}><div><b>{x.actor}</b> · {x.action}<br/>{date(x.created_at)}</div>{code(x.order_id)}<b>{x.method&&methods[x.method]} {money(x.amount)}</b></div>)}
+ {error?'Activity unavailable. Try refreshing.':!items?'Loading…':!items.length?'No recorded actions.':items.slice(0,25).map((x,i)=><div className="row" key={i}><div><b>{x.actor}</b> · {x.action}<br/>{date(x.created_at)}</div>{x.order_number?'#'+x.order_number:code(x.order_id)}<b>{x.method&&methods[x.method]} {money(x.amount)}</b></div>)}
  <div className="tools"><button disabled={!page} onClick={()=>go(page-1)}>Previous</button>Page {page+1}<button disabled={!items||items.length<26} onClick={()=>go(page+1)}>Next</button></div></section>
 }
 

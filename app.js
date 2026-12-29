@@ -170,7 +170,7 @@ if(checkoutEnabled){
       }
       openCart(true);$('#step1').hidden=true;$('#step2').hidden=false;
       $('#ctot2').textContent=rs(receipt.totalPaise/100);
-      feedback.textContent=(livePickup?'Order #':'Test order #')+receipt.id.slice(0,6).toUpperCase()+' confirmed. Pay at pickup · No payment taken.';
+      feedback.textContent=(livePickup?'Order #':'Test order #')+(receipt.orderNumber ?? receipt.id.slice(0,6).toUpperCase())+' confirmed. Pay at pickup · No payment taken.';
       submit.hidden=true; $('#cback').hidden=true; $('#cx2').focus();
     }catch(e){feedback.textContent='Confirmation unavailable. Retry without changing your order to avoid a duplicate.'}
     finally{pending=false;$('.pickup-options').disabled=false;submit.disabled=false;$('#cback').disabled=false}

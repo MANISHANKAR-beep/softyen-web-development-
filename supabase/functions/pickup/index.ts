@@ -103,20 +103,17 @@ Deno.serve(async req=>{
    const menu={...site,...renderCatalog(site,entries??seed(site))}
    const payload=buildReceipt(data,menu)
    if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod})
+   const visit=req.headers.get('x-softyen-visit')
+   if(visit&&uuid.test(visit))Object.assign(payload,{trackingVisit:visit})
    saved=await rpc('edge_pickup',{...args,revision,payload})
    // A concurrent replay receives the winner's UUID, never its own.
    if(!args.dry_run&&saved.id===payload.id){
-    const visit_id=req.headers.get('x-softyen-visit')
-    if(visit_id&&uuid.test(visit_id)){
-     const track=rpc('attribute_store_order',{order_key:saved.id,visit_id}).catch(()=>console.warn('Visit attribution unavailable'))
-     if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(track)
-    }
     const task=broadcast(saved.id,rpc).catch(()=>console.warn('Order alerts unavailable'))
     if(typeof EdgeRuntime!=='undefined')EdgeRuntime.waitUntil(task)
    }
   }
-  const {id,status,totalPaise}=saved
-  return reply(200,{id,status,totalPaise})
+  const {id,status,totalPaise,orderNumber,placedAt,pickupMethod}=saved
+  return reply(200,{id,status,totalPaise,orderNumber,placedAt,pickupMethod})
  }catch(e){
   if(e instanceof ConflictException||e===409)return reply(409,{message:'Order or prices changed. Refresh and check your cart.'})
   if(e instanceof BadRequestException)return reply(400,{message:e.message})

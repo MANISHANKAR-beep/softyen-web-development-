@@ -12,7 +12,7 @@ import {createAccount,team,url,dashboard,correctPayment,collectPayment,manageOrd
 import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
-type Order={pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Order={orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
 type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -139,7 +139,7 @@ function PaymentControls({order:o,saving,submit}:{order:Order,saving:boolean,sub
 }
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
-const code=(o:Order)=>'#'+o.id.slice(0,6).toUpperCase()
+const code=(o:Order)=>'#'+(o.orderNumber??o.id.slice(0,6).toUpperCase())
 function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
  const [page,change]=useState(owner&&reportDate?9:owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
  const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
@@ -202,7 +202,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const candidates=archive?historyRows.filter(r=>r.receipt.status===filter.toLowerCase()):rows
  const filtered=candidates.filter(({receipt:o,created_at})=>
  (!when||day(created_at)===when)&&(archive||filter==='All'||(filter==='Cakes'&&cake(o))||(filter==='Paid'&&paid(o))||(filter==='Unpaid'&&o.paymentStatus==='unpaid'))&&
- [o.phone,owner?o.name:'',o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,'')))
+ (/^#\d+$/.test(q.trim())?String(o.orderNumber)===q.trim().slice(1):[o.phone,owner?o.name:'',o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,''))))
  const range=Array.from({length:period},(_,i)=>shift(today,i+1-period))
  const dailyCounts=new Map(range.map(d=>[d,0]))
  let recentCount=0,recentValue=0
@@ -227,7 +227,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
  const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
  {list.map(({receipt:o,created_at})=><details key={o.id} id={'order-'+o.id}><summary className="grid">
- <b>{code(o)}</b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
+ <b>{code(o)}<small style={{display:'block'}}>{format(day(created_at),{day:'numeric',month:'short'})}</small></b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
  <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:'Chose '+choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
  <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
@@ -272,7 +272,6 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&<Staff token={token}/>}
  {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>
- <section><h2>Menu QR code</h2><p>Open the counter card and choose Print to print on A5 or save as PDF.</p><div className="row"><a href="/shop-qr.html" target="_blank" rel="noopener">Open counter card ↗</a><a href="/shop-qr.svg" download="Softyen-menu.svg">Download QR (SVG)</a></div></section>
 
  <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
  {url&&!owner&&page===1&&<AlertPreference token={token}/>}

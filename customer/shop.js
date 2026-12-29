@@ -114,7 +114,7 @@ export function setup({ITEMS,addItem,openCart,esc,checkoutEnabled}){
   remember(o,cart){
    try{
     const lines=Object.entries(cart).map(([id,c])=>({id:c.cake?'':id,cake:c.cake?.id,name:c.name,price:c.price,qty:c.qty}))
-    saved.orders=[{ref:o.id.slice(0,6).toUpperCase(),date:new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'}),total:o.totalPaise/100,method:String(o.payment).toUpperCase(),lines},...saved.orders].slice(0,20)
+    saved.orders=[{ref:String(o.orderNumber ?? o.id.slice(0,6).toUpperCase()),date:new Date(o.placedAt||Date.now()).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'}),total:o.totalPaise/100,method:String(o.pickupMethod||o.payment||"At pickup").toUpperCase(),lines},...saved.orders].slice(0,20)
     write()
    }catch{}
   }
