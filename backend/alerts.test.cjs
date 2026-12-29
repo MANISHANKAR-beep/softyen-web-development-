@@ -33,6 +33,7 @@ test('new order uses private OS notification with no open clients',async()=>{
  assert.notEqual(notes[0].tag,notes[2].tag)
  assert.doesNotMatch(JSON.stringify(notes),/12345/)
  assert.equal(notes[0].requireInteraction,true)
+ assert.equal(notes[0].silent,false)
  await click()
  assert.deepEqual(opened,['/admin/#orders'])
 })

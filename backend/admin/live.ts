@@ -5,13 +5,14 @@ export async function post(path:string,body:object,token?:string,mode?:string){
  if(token)headers.Authorization='Bearer '+token
  if(mode)headers['x-softyen-mode']=mode
  const response=await fetch(url+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(mode==='alerts'?30000:12000)})
+ if(response.status===401||response.status===403||(path.startsWith('/auth/v1/token')&&response.status===400))throw Error('Sign in')
  if(response.status===409)throw Error('conflict');if(!response.ok)throw Error('Request failed')
  return response
 }
 export async function signInAccount(credentials:object){
  const result=await (await post('/functions/v1/dashboard-login',credentials)).json()
  if(!result.access_token)throw Error()
- return result.access_token as string
+ return result
 }
 export async function dashboard(token:string){
  return (await post('/rest/v1/rpc/softyen_team',{action:'orders',target:''},token)).json()

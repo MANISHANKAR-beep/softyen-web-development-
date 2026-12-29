@@ -128,3 +128,24 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .photoDesk [role=status]:not(:empty){position:sticky;top:8px;z-index:1;padding:12px;background:#fff1ca;border-radius:10px;overflow-wrap:anywhere}
 .photoGrid{margin-top:14px}
 .photoGrid .between{flex-wrap:wrap}
+
+.ringBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0}
+.ringBar button{min-height:44px;padding:9px 13px;background:white;border:1px solid #e8d9cb;border-radius:14px;font-weight:700;color:#432419}
+.ringBar .ringCount{margin-right:auto;background:#fff0c4;border-color:#f3cd70}
+.ringBar span{font-size:13px}
+.newDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c34117;box-shadow:0 0 0 3px #ffdfbc;margin:0 8px 1px 3px}
+.table details.fresh{background:#fff8e7;border-left:4px solid #efa314}
+.pickupName{display:block;overflow-wrap:anywhere;color:#422319;font-size:16px}
+.offline{position:sticky;top:0;background:#fff0c4;padding:9px;text-align:center;z-index:5}
+.soundHelp{font-size:14px;margin-bottom:16px}.soundHelp summary{cursor:pointer;color:#694225}.soundHelp p{max-width:72ch;line-height:1.5}.soundHelp a{color:#783910;text-decoration:underline}
+
+.ordersPage main{background:#fffdf6;color:#31170d}
+.ordersPage .table{background:#fff;box-shadow:0 4px 20px #9941000b}
+.ordersPage summary.grid{font-size:clamp(15px,1.2vw,17px);line-height:1.45;padding-block:19px}
+.ordersPage summary.grid>*{min-width:0;overflow-wrap:anywhere}
+.ordersPage .pickupName{font-size:1.16em;color:#32170c}
+.ordersPage .ringBar button,.ordersPage .soundHelp{font-size:16px}
+.ordersPage .table details.fresh{border-left:0}
+.ordersPage .table details.fresh summary{background:#fff1bc;box-shadow:inset 5px 0 #f59a00;padding-left:15px}
+.ordersPage .table details.fresh summary:hover{background:#ffe89e}
+.paymentLocked{display:inline-block;padding:9px 12px;border-radius:10px;color:#105739;background:#ddf8e9;font-size:14px}

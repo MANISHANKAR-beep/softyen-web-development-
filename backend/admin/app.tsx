@@ -1,3 +1,6 @@
+import {useRef} from 'react'
+import {beginShift,clearShift,expired,resumed,onShift,currentToken} from './shift'
+import {unlock,ting} from './chime'
 import {Galleria} from './gallery'
 import {Images} from 'lucide-react'
 import {Preferences} from './reliability'
@@ -12,7 +15,7 @@ import {createAccount,team,url,dashboard,correctPayment,collectPayment,manageOrd
 import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
-type Order={orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Order={staffPaymentCorrected?:boolean,orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
 type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -20,7 +23,7 @@ const cake=(o:Order)=>o.items.some(i=>i.grams)
 const reportLink=location.hash.match(/^#report-(\d{4}-\d{2}-\d{2})(?:-(weekly|monthly))?$/)
 const reportDate=reportLink?.[1]
 const openedFromOrder=url && location.hash==='#orders'
-const initial=url?'':location.hash.slice(1)
+const initial=url?(resumed||''):location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
 // Only offer credentials belonging to the person using this browser.
 function offerPasswordSave(id:string,password:string){
@@ -34,6 +37,7 @@ function offerPasswordSave(id:string,password:string){
 }
 
 function App(){
+ const [offline,disconnected]=useState(false)
  const [revision,refreshOrders]=useState(0)
  const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
  const [token,login]=useState(initial),[error,fail]=useState('')
@@ -41,13 +45,18 @@ function App(){
  const [term,search]=useState(''),[cakes,filter]=useState(false),[ready,show]=useState(false)
  useEffect(()=>{
   if(!token)return
-  let active=true, loading=false
+  let active=true, loading=false,queued=false
   async function load(){
-   if(!active||loading)return
+   if(!active)return
+   if(loading){queued=true;return}
    loading=true
    try{
     if(url){
+     const current=await currentToken(token)
+     if(!active)return
+     if(current!==token){login(current);return}
      const data=await dashboard(token)
+     if(active)disconnected(false)
      if(active){set(data.orders);sum(data.unpaid_paise);show(true)}
      return
     }
@@ -55,23 +64,33 @@ function App(){
     if(!a.ok || (!b.ok && b.status!==403))throw Error()
     const data=await a.json(),value=b.ok?(await b.json()).unpaid_paise:undefined
     if(active){set(data);sum(value);show(true)}
-   }catch{if(active){show(false);login('');fail('Session unavailable. Please sign in again.')}}
-   finally{loading=false}
+   }catch(err){
+    if(!active)return
+    if(url && (err as Error).message!=='Sign in'){
+     disconnected(true);fail('Connection interrupted. Retrying…')
+    }else{clearShift();set([]);show(false);login('');fail('Session unavailable. Please sign in again.')}
+   }
+   finally{loading=false;if(queued){queued=false;void load()}}
   }
   function resume(){if(!document.hidden)void load()}
   function push(event:MessageEvent){
-   if(event.origin===location.origin && ['orders-changed','open-orders'].includes(event.data?.type))resume()
+   if(event.origin===location.origin && ['orders-changed','open-orders'].includes(event.data?.type))void load()
   }
   navigator.serviceWorker?.addEventListener('message',push)
   load()
+  window.addEventListener('online',resume)
   const timer=setInterval(load,refresh)
   document.addEventListener('visibilitychange',resume)
-  return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
+  return ()=>{active=false;window.removeEventListener('online',resume);clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
  },[token,refresh,revision])
  useEffect(()=>{
   if(!url||!token)return
   let last=Date.now()
-  function check(){if(Date.now()-last>=15*60*1000){show(false);login('');void logout(token)}}
+  function check(){
+   if(onShift()?expired():Date.now()-last>=15*60*1000){
+    clearShift();show(false);login('');void logout(token).catch(()=>{})
+   }
+  }
   function activity(){check();last=Date.now()}
   const events=['pointerdown','keydown','scroll']
   events.forEach(event=>window.addEventListener(event,activity))
@@ -85,13 +104,13 @@ function App(){
   e.preventDefault()
   const form=new FormData(e.currentTarget)
   if(form.get('key')){login(String(form.get('key')));return}
-  wait(true);fail('')
+  void unlock().catch(()=>{});wait(true);fail('')
   try{
    if(url){
     const username=String(form.get('username')).trim().toUpperCase()
     const password=String(form.get('password'))
     const session=await signInAccount({username,password})
-    login(session)
+    beginShift(session);login(session.access_token)
     offerPasswordSave(username,password)
     return
    }
@@ -116,7 +135,7 @@ function App(){
   form.requestSubmit()
  }}>{role} demo</button>)}</div>}
  </form></div>
- return <Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{show(false);void logout(token)}}/>
+ return <>{offline&&<div role="alert" className="offline">Reconnecting · Orders may be out of date</div>}<Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{clearShift();show(false);login('');void logout(token).catch(()=>{})}}/></>
 }
 const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity','Galleria']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History,Images]
@@ -124,10 +143,11 @@ const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
 const choice=(o:Order)=>methods[o.pickupMethod||'']||(!paid(o)&&methods[o.payment||''])||'Not recorded'
-function PaymentControls({order:o,saving,submit}:{order:Order,saving:boolean,submit:(o:Order,value:string)=>void}){
+function PaymentControls({order:o,saving,submit,owner}:{owner:boolean,order:Order,saving:boolean,submit:(o:Order,value:string)=>void}){
  const settled=paid(o)
  const [editing,edit]=useState(false)
  const [value,setValue]=useState(settled?o.payment||'':o.pickupMethod||o.payment||'')
+ if(settled&&!owner&&o.staffPaymentCorrected)return <b className="paymentLocked">Staff correction used · Ask an owner for further changes</b>
  if(settled&&!editing)return <button disabled={saving} onClick={()=>edit(true)}>Correct payment method</button>
  return <div className="collection">
  <label>Method used at counter<select aria-label={'Payment method '+code(o)} value={methods[value]?value:''} disabled={saving} onChange={e=>setValue(e.target.value)}>
@@ -141,6 +161,38 @@ const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+(o.orderNumber??o.id.slice(0,6).toUpperCase())
 function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
+ const [soundResult,feedback]=useState('')
+ const openedKey='orders-opened-'+day(Date.now())
+ function opened(){
+  try{return new Set<string>(JSON.parse(localStorage.getItem(openedKey)||'[]'))}
+  catch{return new Set<string>()}
+ }
+ const seen=useMemo(opened,[openedKey])
+ useEffect(()=>{
+  for(const key of Object.keys(localStorage)){
+   if(key.startsWith('orders-opened-')&&key!==openedKey)localStorage.removeItem(key)
+  }
+ },[openedKey])
+ const [unread,mark]=useState(()=>new Set(source.filter(r=>!seen.has(r.receipt.id)&&day(r.created_at)===day(Date.now())&&r.receipt.paymentStatus==='unpaid'&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id)))
+ const known=useRef(new Set(source.map(r=>r.receipt.id)))
+ useEffect(()=>{
+  const incoming=source.filter(({receipt:o})=>!known.current.has(o.id)&&!seen.has(o.id)&&o.status!=='cancelled'&&o.status!=='deleted'&&!paid(o))
+  for(const row of source)known.current.add(row.receipt.id)
+  const active=new Set(source.filter(r=>!paid(r.receipt)&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id))
+  mark(prev=>new Set([...prev,...incoming.map(r=>r.receipt.id)].filter(id=>active.has(id))))
+  if(incoming.length&&!document.hidden){
+   void ting(incoming.length).catch(()=>feedback('Tap Test sound to enable audio'))
+  }
+ },[source])
+ useEffect(()=>{
+  const start=()=>{void unlock().catch(()=>{})}
+  window.addEventListener('pointerdown',start,{once:true})
+  return ()=>window.removeEventListener('pointerdown',start)
+ },[])
+ function testTone(){
+  feedback('Starting…')
+  void ting().then(ok=>feedback(ok?'Ting played':'Sound unavailable')).catch(()=>feedback('Check device audio'))
+ }
  const [page,change]=useState(owner&&reportDate?9:owner&&!openedFromOrder?0:1),[open,toggle]=useState(false)
  const [q,search]=useState(''),[filter,select]=useState('All'),[when,pick]=useState('')
  const [period,setPeriod]=useState(7)
@@ -182,12 +234,12 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  async function collect(o:Order,value:string){
   const correction=paid(o)
   if(saving||!methods[value]||!confirm(correction?
-    'Change '+code(o)+' from '+methods[o.payment||'']+' to '+methods[value]+'? The amount and payment time will stay the same.':
+    'Change '+code(o)+' from '+methods[o.payment||'']+' to '+methods[value]+'? '+(owner?'':'Staff can correct this order only once. ')+'The amount and payment time will stay the same.':
     'Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
   lock(true)
   try{
    const updated=correction
-    ? url?await correctPayment(token,o.id,o.payment!,value):{...o,payment:value}
+    ? url?await correctPayment(token,o.id,o.payment!,value):{...o,payment:value,staffPaymentCorrected:!owner||o.staffPaymentCorrected}
     : url?await collectPayment(token,o.id,value):{...o,pickupMethod:o.pickupMethod||(methods[o.payment||'']?o.payment:undefined),payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
    if(url)replace({...o,...updated})
    else setSample(old=>({...old,[o.id]:updated}))
@@ -202,7 +254,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const candidates=archive?historyRows.filter(r=>r.receipt.status===filter.toLowerCase()):rows
  const filtered=candidates.filter(({receipt:o,created_at})=>
  (!when||day(created_at)===when)&&(archive||filter==='All'||(filter==='Cakes'&&cake(o))||(filter==='Paid'&&paid(o))||(filter==='Unpaid'&&o.paymentStatus==='unpaid'))&&
- (/^#\d+$/.test(q.trim())?String(o.orderNumber)===q.trim().slice(1):[o.phone,owner?o.name:'',o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,''))))
+ (/^#\d+$/.test(q.trim())?String(o.orderNumber)===q.trim().slice(1):[o.phone,o.name,o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,''))))
  const range=Array.from({length:period},(_,i)=>shift(today,i+1-period))
  const dailyCounts=new Map(range.map(d=>[d,0]))
  let recentCount=0,recentValue=0
@@ -226,22 +278,27 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {label:'Cake orders',value:list.filter(r=>cake(r.receipt)).length,icon:CakeSlice}
  ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
  const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
- {list.map(({receipt:o,created_at})=><details key={o.id} id={'order-'+o.id}><summary className="grid">
- <b>{code(o)}<small style={{display:'block'}}>{format(day(created_at),{day:'numeric',month:'short'})}</small></b><span>{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
+ {list.map(({receipt:o,created_at})=><details key={o.id} id={'order-'+o.id} className={unread.has(o.id)?'fresh':''} onToggle={e=>{
+  if(e.currentTarget.open){
+   mark(prev=>{const next=new Set(prev);next.delete(o.id);return next})
+   if(unread.has(o.id))localStorage.setItem(openedKey,JSON.stringify([...opened().add(o.id)]))
+  }
+ }}><summary className="grid">
+ <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at),{day:'numeric',month:'short'})}</small></b><span>{o.name&&<strong className="pickupName">{o.name}</strong>}{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
  <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:'Chose '+choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
- <aside>{owner&&o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
+ <aside>{o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
  <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
  {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
  {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
  {(o.status==='confirmed'||(!owner&&!o.status))&&(o.paymentStatus==='unpaid'||(paid(o)&&methods[o.payment||'']))&&
- <PaymentControls key={[o.id,o.paymentStatus,o.payment].join(':')} order={o} saving={saving} submit={collect}/>}
+ <PaymentControls owner={owner} key={[o.id,o.paymentStatus,o.payment].join(':')} order={o} saving={saving} submit={collect}/>}
  {owner&&page===1&&<div className="orderActions">
  {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
  {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
  <button disabled={saving} onClick={()=>act(o,'delete')}>Delete order</button></>}
  </div>}</aside></details>)}
  {!list.length&&<div className="empty">No matching orders</div>}</div>
- return <div className="shell">
+ return <div className={page===1?'shell ordersPage':'shell'}>
 
  {open&&<button className="shade" aria-label="Close menu" onClick={()=>toggle(false)}/>}
  <nav className={open?'open':''}><div className="brand"><img width="55" src="/logo.jpg" alt=""/>Softyen</div>
@@ -250,6 +307,14 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
  <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status">{url?'Live orders':'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
  {page!==4&&<div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>}
+ <div className="ringBar">
+ <button className="ringCount" onClick={()=>go(1)} aria-live="polite">{unread.size>0&&<i className="newDot"/>}{unread.size} new {unread.size===1?'order':'orders'}</button>
+ <span role="status">{soundResult}</span>
+ <button onClick={testTone}>Test sound</button>
+ </div>
+ {page===1&&<details className="soundHelp"><summary>Sound while using POSItEasy</summary>
+ <p>Enable order alerts on this tablet. In Android, allow Chrome notifications and choose Alerting for Softyen. Check notification volume and Do Not Disturb.</p>
+ <p>Android controls the background sound. If your tablet supports custom notification tones, <a download="softyen-ting.wav" href={url?'/admin/softyen-ting.wav':'./softyen-ting.wav'}>download the ting</a> and select it in the notification settings.</p></details>}
  {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
@@ -259,7 +324,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
  {(page===1||owner&&page===3)&&<>
  {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Open an order and mark it paid only after collecting payment at the counter.</p></>}
- <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
+ <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, name, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
  <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
  <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
  <button className="link" onClick={()=>go(page)}>Reset</button></div><OrderPages key={JSON.stringify([page,q,when,filter])} rows={filtered} render={table}/></section></>}

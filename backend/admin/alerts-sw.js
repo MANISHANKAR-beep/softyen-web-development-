@@ -33,7 +33,7 @@ self.addEventListener('push', event => {
     const tag = check ? 'softyen-confirmation' : 'softyen-' + (payload?.id || crypto.randomUUID())
     try {
       await self.registration.showNotification(title, {
-        body, tag, icon:'/admin/icon.png', renotify:check, requireInteraction:!check, data:{check}
+        body, tag, silent:false, icon:'/admin/icon.png', renotify:true, requireInteraction:!check, data:{check}
       })
     } catch {
       await self.registration.showNotification(title, {body, tag, data:{check}})
