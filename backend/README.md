@@ -10,7 +10,7 @@ GET /api/v1/summary. Unset credentials disable access.
 Example in Bash (reuse the same key for retries)
 
     key=$(node -p 'crypto.randomUUID()')
-    curl http://127.0.0.1:3100/api/v1/orders -H "Idempotency-Key: $key" -H "Content-Type: application/json" -d '{"name":"Test","phone":"9000000000","payment":"at_pickup","items":[{"id":"softy|Vanilla Cup / Cone","quantity":2}]}'
+    curl http://127.0.0.1:3100/api/v1/orders -H "Idempotency-Key: $key" -H "Content-Type: application/json" -d '{"name":"Test","phone":"9000000000","payment":"at_pickup","items":[{"id":"softy|Vanilla Cup","quantity":2}]}'
 
 Cake lines require grams and a future order-level pickup timestamp with offset.
 Example line is {"id":"eggless|Vanilla","grams":500,"quantity":1,"extras":["Drawing"]}.

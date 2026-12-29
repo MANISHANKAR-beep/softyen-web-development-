@@ -19,4 +19,4 @@ async function save(body,key,dry=false){
  return await rpc(null)||await rpc(buildReceipt(data,await require('./published.cjs')()))
 }
 module.exports=save
-if(require.main===module)save({name:'Preview verification',phone:'9000000000',payment:'at_pickup',expectedPaise:4000,items:[{id:'softy|Vanilla Cup / Cone',quantity:1}]},randomUUID(),true).then(r=>console.log('Rollback verified:',r.rolledBack))
+if(require.main===module)save({name:'Preview verification',phone:'9000000000',payment:'at_pickup',expectedPaise:4000,items:[{id:'softy|Vanilla Cup',quantity:1}]},randomUUID(),true).then(r=>console.log('Rollback verified:',r.rolledBack))

@@ -549,3 +549,12 @@ input.invalid{border-color:var(--cherry)}
 #b-svg svg{display:block}
 #b-total:empty,#b-sum:empty{min-height:1.55em}
 .copyright{display:block;text-align:center;font-size:1rem;margin-top:.6rem;color:#f5d9bc}
+
+/* Keep each Cup and Cone pair together across screen sizes. */
+#g-softy .rows{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(340px,45%)),1fr))}
+#g-softy .row:nth-child(odd){background:var(--soft)}
+#g-softy .nm{overflow-wrap:anywhere}
+@media(pointer:coarse),(max-width:768px){
+  #g-softy .qty button{width:44px;height:44px}
+  #g-softy .row{gap:.4rem;padding-inline:.25rem}
+}

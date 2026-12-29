@@ -19,7 +19,7 @@ if(livePickup){
   });
   var highlights=[
     ['eggless|Vanilla','special|Red Velvet','special|Lotus Biscoff'],
-    ['softy|Vanilla Cup / Cone','waffle|Mango Mania','falooda|Special Royal Falooda'],
+    ['softy|Vanilla Cup','waffle|Mango Mania','falooda|Special Royal Falooda'],
     ['fast|Cheese Burger','pizza|Mix Veg Pizza','combo|Combo 4'],
     ['shakes|Mango Shake','shakes|Oreo Shake','shakes|KitKat Shake']
   ];

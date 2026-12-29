@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 async function demo(){
  const owner=randomUUID(),staff=randomUUID()
  const app=await start(3200,staff,owner)
- const products=['eggless|Vanilla','shakes|Vanilla Shake','fast|Chilli Burger','special|Red Velvet','waffle|Vanilla Waffle Cone','softy|Vanilla Cup / Cone','icecake|Strawberry Ice Cream Cake']
+ const products=['eggless|Vanilla','shakes|Vanilla Shake','fast|Chilli Burger','special|Red Velvet','waffle|Vanilla Waffle Cone','softy|Vanilla Cup','icecake|Strawberry Ice Cream Cake']
  for(const [i,id] of products.entries()){
   const cake=i%3===0
   const res=await fetch(await app.getUrl()+'/api/v1/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({

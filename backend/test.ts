@@ -7,7 +7,7 @@ test('takeaway API',async t=>{
  const app=await start(0,staff,owner)
  t.after(()=>app.close())
  const base=await app.getUrl()+'/api/v1/'
- const body={name:'Test',phone:'9000000000',payment:'at_pickup',items:[{id:'softy|Vanilla Cup / Cone',quantity:2}]}
+ const body={name:'Test',phone:'9000000000',payment:'at_pickup',items:[{id:'softy|Vanilla Cup',quantity:2}]}
  const post=(data:object,key=randomUUID())=>fetch(base+'orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(data)})
  const get=(path:string,key:string)=>fetch(base+path,{headers:{Authorization:'Bearer '+key}})
  await t.test('concurrent retries and conflict',async()=>{
@@ -53,7 +53,7 @@ test('restart retains orders and verified identities control access',async t=>{
  const dir=mkdtempSync('/tmp/softyen-db-')
  t.after(()=>rmSync(dir,{recursive:true,force:true}))
  const first=await start(0,undefined,undefined,dir)
- const response=await fetch(await first.getUrl()+'/api/v1/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Test',phone:'9000000000',payment:'at_pickup',items:[{id:'softy|Vanilla Cup / Cone',quantity:1}]})})
+ const response=await fetch(await first.getUrl()+'/api/v1/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Test',phone:'9000000000',payment:'at_pickup',items:[{id:'softy|Vanilla Cup',quantity:1}]})})
  assert.equal(response.status,201)
  await first.close()
  const owner=randomUUID(),staff=randomUUID()
@@ -84,7 +84,7 @@ test('analytics uses Chennai dates and only counts money once it is collected',(
  const dates=range('2026-01-02','2026-01-02')
  assert.deepEqual(previous(dates),['2026-01-01'])
  assert.equal(ratio(0,0),null)
- const item='softy|Vanilla Cup / Cone'
+ const item='softy|Vanilla Cup'
  function order(created_at:string,details:Partial<OrderRow['receipt']>):OrderRow{
    return {created_at,receipt:{status:'confirmed',totalPaise:8000,payment:'upi',paymentStatus:'paid',paidBy:'account1',
      phone:'sample',items:[{id:item,quantity:2,totalPaise:8000}],...details}}
