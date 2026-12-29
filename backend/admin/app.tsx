@@ -1,6 +1,6 @@
 import {useRef} from 'react'
 import {beginShift,clearShift,expired,resumed,onShift,currentToken} from './shift'
-import {unlock,ting} from './chime'
+import {unlock,ting,ringOrders} from './chime'
 import {Galleria} from './gallery'
 import {Images} from 'lucide-react'
 import {Preferences} from './reliability'
@@ -180,8 +180,8 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
   for(const row of source)known.current.add(row.receipt.id)
   const active=new Set(source.filter(r=>!paid(r.receipt)&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id))
   mark(prev=>new Set([...prev,...incoming.map(r=>r.receipt.id)].filter(id=>active.has(id))))
-  if(incoming.length&&!document.hidden){
-   void ting(incoming.length).catch(()=>feedback('Tap Test sound to enable audio'))
+  if(incoming.length){
+   void ringOrders(incoming.map(r=>r.receipt.id)).then(ok=>{if(!ok)feedback('Tap Test sound to enable audio')}).catch(()=>feedback('Tap Test sound to enable audio'))
   }
  },[source])
  useEffect(()=>{
@@ -310,6 +310,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <div className="ringBar">
  <button className="ringCount" onClick={()=>go(1)} aria-live="polite">{unread.size>0&&<i className="newDot"/>}{unread.size} new {unread.size===1?'order':'orders'}</button>
  <span role="status">{soundResult}</span>
+ <button onClick={()=>window.open(url?"/admin/bell.html":"./bell.html","_blank","noopener,popup,width=430,height=360")}>Open PC bell</button>
  <button onClick={testTone}>Test sound</button>
  </div>
  {page===1&&<details className="soundHelp"><summary>Sound while using POSItEasy</summary>

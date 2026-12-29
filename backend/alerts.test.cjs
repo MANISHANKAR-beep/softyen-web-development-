@@ -67,3 +67,13 @@ test('Sunday, month end and combined close use one private report link',async()=
   assert.deepEqual(opened,['/admin/#report-'+day+'-'+period])
  }
 })
+
+test('minimized bell gets each order without dashboard and clicks reopen orders',async()=>{
+ const {tabs,tab,push,messages,click,opened}=setup()
+ tabs.push(tab('/admin/bell.html'))
+ await push({id:'one'})
+ await push({id:'two'})
+ assert.deepEqual(messages.map(m=>m.id),['one','two'])
+ await click()
+ assert.deepEqual(opened,['/admin/#orders'])
+})

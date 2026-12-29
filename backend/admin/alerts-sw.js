@@ -7,7 +7,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 
 async function desks() {
   const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true})
-  return windows.filter(client => /^\/admin\/?$/.test(new URL(client.url).pathname))
+  return windows.filter(client => /^\/admin(?:\/bell\.html|\/)?$/.test(new URL(client.url).pathname))
 }
 
 self.addEventListener('push', event => {
@@ -39,7 +39,7 @@ self.addEventListener('push', event => {
       await self.registration.showNotification(title, {body, tag, data:{check}})
     }
     for (const client of await desks()) {
-      client.postMessage(check ? {type:'push-confirmed', checkId:payload.checkId} : {type:'orders-changed'})
+      client.postMessage(check ? {type:'push-confirmed', checkId:payload.checkId} : {type:'orders-changed',id:payload?.id || tag})
     }
   })())
 })
@@ -50,7 +50,7 @@ self.addEventListener('notificationclick', event => {
     const day=event.notification.data?.day
     if(day)return self.clients.openWindow('/admin/#report-'+day+(['weekly','monthly'].includes(event.notification.data.period)?'-'+event.notification.data.period:''))
     const orders = !event.notification.data?.check
-    const [desk] = await desks()
+    const desk = (await desks()).find(client => !client.url.includes('/bell.html'))
     if (desk) {
       try {
         await desk.focus()
