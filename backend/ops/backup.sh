@@ -10,7 +10,7 @@ tmp=$(mktemp "$BACKUP_DIR/.softyen-XXXXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 pg_dump --no-password --format=custom --data-only --no-owner --no-privileges --strict-names \
   --table=softyen.orders --table=softyen.order_activity \
-  --table=softyen.menu_versions --table=softyen.order_policy \
+  --table=softyen.menu_versions --table=softyen.order_policy --table=softyen.daily_numbers --table=public.softyen_gallery \
   | age --encrypt --recipient "$AGE_RECIPIENT" > "$tmp"
 test -s "$tmp"
 mv -- "$tmp" "$BACKUP_DIR/softyen-$stamp.dump.age"

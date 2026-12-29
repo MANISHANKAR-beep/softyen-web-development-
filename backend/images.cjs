@@ -2,6 +2,9 @@
 const fs = require('node:fs')
 const sharp = require('sharp')
 module.exports = async function responsiveImages(){
+  // One shared asset for the badge and its preload. Keep the original in source.
+  await sharp('photos/softyen-swirl.webp').resize({width:960,withoutEnlargement:true})
+    .webp({quality:85}).toFile('dist/photos/softyen-swirl.webp')
   const gallery = 'photos/gallery/thumb'
   const sizes = '(max-width: 900px) 46vw, (max-width: 1200px) 31vw, 380px'
   fs.mkdirSync('dist/photos/small',{recursive:true})

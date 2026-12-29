@@ -61,7 +61,7 @@ export function Preferences({token,children}:{token:string,children:React.ReactN
  <div className="buyerStats"><div>Latest snapshot<strong>{last?format.format(new Date(last)):'None recorded'}</strong></div><div>Saved snapshots<strong>{status.snapshots.length}</strong></div><div>Owner accounts<strong>{status.accounts}</strong></div></div>
  {(!last||Date.now()-Date.parse(last)>25*3600000)&&<p role="alert">No recent snapshot. Check the backup schedule in Supabase.</p>}
  <details><summary>Snapshot history</summary>{status.snapshots.map(t=><p key={t}>{format.format(new Date(t))} IST</p>)}</details>
- <h3>Recovery</h3><p>Snapshots cover orders, activity, menu versions and ordering rules. They share the Supabase project with the shop. Independent backup status is unverified.</p>
+ <h3>Recovery</h3><p>New snapshots cover orders, daily counters, activity, menu versions, ordering rules and gallery listings. Uploaded photos need a separate backup. They share the Supabase project with the shop. Independent backup status is unverified.</p>
  <p>Have your database administrator restore a copy in isolation and compare order totals before making live changes.</p>
  <h3>Account protection</h3><p>Five failed attempts trigger a 15-minute login window. The dashboard signs out after 15 minutes of inactivity. Another owner can reset passwords under Accounts.</p>
  </>)}

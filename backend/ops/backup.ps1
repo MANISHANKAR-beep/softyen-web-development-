@@ -27,7 +27,7 @@ $dump = [Diagnostics.Process]::new()
 $age = [Diagnostics.Process]::new()
 try {
     $dump.StartInfo.FileName = (Get-Command pg_dump -CommandType Application).Source
-    $dump.StartInfo.Arguments = '--no-password --format=custom --data-only --no-owner --no-privileges --strict-names --table=softyen.orders --table=softyen.order_activity --table=softyen.menu_versions --table=softyen.order_policy'
+    $dump.StartInfo.Arguments = '--no-password --format=custom --data-only --no-owner --no-privileges --strict-names --table=softyen.orders --table=softyen.order_activity --table=softyen.menu_versions --table=softyen.order_policy --table=softyen.daily_numbers --table=public.softyen_gallery'
     $dump.StartInfo.UseShellExecute = $false
     $dump.StartInfo.RedirectStandardOutput = $true
     $age.StartInfo.FileName = (Get-Command age -CommandType Application).Source

@@ -7,7 +7,7 @@ end $$;
 create table softyen.business_snapshots(day date primary key, saved_at timestamptz not null default now(), payload bytea not null);
 alter table softyen.business_snapshots enable row level security;
 revoke all on softyen.business_snapshots from public,anon,authenticated,service_role;
-create function softyen.snapshot_business() returns void language plpgsql set search_path='' as $$
+create or replace function softyen.snapshot_business() returns void language plpgsql set search_path='' as $$
 declare
  d date := (now() at time zone 'Asia/Kolkata')::date;
  k text;
@@ -19,6 +19,8 @@ begin
  'orders',array(select to_jsonb(o) from softyen.orders o),
  'order_activity',array(select to_jsonb(a) from softyen.order_activity a),
  'menu_versions',array(select to_jsonb(m) from softyen.menu_versions m),
+ 'daily_numbers',array(select to_jsonb(n) from softyen.daily_numbers n),
+ 'softyen_gallery',array(select to_jsonb(g) from public.softyen_gallery g),
  'order_policy',array(select to_jsonb(p) from softyen.order_policy p)) into doc;
  encrypted:=extensions.pgp_sym_encrypt(doc::text,k,'cipher-algo=aes256,compress-algo=1');
  if extensions.pgp_sym_decrypt(encrypted,k)::jsonb is distinct from doc then raise exception 'Snapshot verification failed'; end if;

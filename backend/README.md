@@ -109,23 +109,23 @@ from order history.
 
 1. After the earlier migrations including staff push, login IDs and ordering, apply business.sql once. Activity starts at installation. Run node business.test.cjs locally to check permissions.
 2. Deploy the updated pickup function before updating the admin bundle and push worker. Overview and reports use payment confirmation time in Chennai. Customers are grouped by phone, so shared numbers combine histories.
-3. Apply daily-auth.sql, daily-report.sql and snapshots.sql in sequence. Vault holds both generated secrets. At 22:25 IST the snapshot job verifies encrypted business records and keeps seven calendar days within this project. Restore only into staging by decrypting payload with extensions.pgp_sym_decrypt and the softyen_snapshot_key from Vault. At 22:27 IST subscribed owner devices get a private link to today’s report. Test with an owner device and confirm staff devices receive no summary.
+3. Apply daily-auth.sql, daily-report.sql and snapshots.sql in sequence (install order-numbers.sql and gallery.sql before snapshots.sql). Vault holds both generated secrets. At 22:25 IST the snapshot job verifies encrypted business records and keeps seven calendar days within this project. Restore only into staging by decrypting payload with extensions.pgp_sym_decrypt and the softyen_snapshot_key from Vault. At 22:27 IST subscribed owner devices get a private link to today’s report. Test with an owner device and confirm staff devices receive no summary.
 4. Keep a second trusted owner for password recovery through Staff. If everyone is locked out, the project administrator must verify the owner offline and match softyen.login_ids.user_id and softyen.admin_roles to the correct Supabase Auth user before resetting that user's password through Auth. Never edit hashes or grant a role to bypass sign-in.
 
 ### Encrypted daily business snapshots
 
-On a private backup host with age and a compatible PostgreSQL client, configure PGHOST, PGUSER, PGDATABASE, PGSSLROOTCERT and PGPASSFILE (mode 0600) for a dedicated read-only connection with full read access to the four listed tables. Set BACKUP_DIR to an absolute private mounted offsite directory and AGE_RECIPIENT to the age public recipient. Keep the private identity offline. Keep configuration and backups outside the repo. With these variables in the scheduler environment, an example UTC cron entry for 22:25 IST is
+On a private backup host with age and a compatible PostgreSQL client, configure PGHOST, PGUSER, PGDATABASE, PGSSLROOTCERT and PGPASSFILE (mode 0600) for a dedicated read-only connection with full read access to the six listed tables. Set BACKUP_DIR to an absolute private mounted offsite directory and AGE_RECIPIENT to the age public recipient. Keep the private identity offline. Keep configuration and backups outside the repo. With these variables in the scheduler environment, an example UTC cron entry for 22:25 IST is
 
     25 16 * * * /srv/softyen/backend/ops/backup.sh
 
-Monitor exit status, free space and snapshot age. Configure retention on the backup destination. Snapshots contain personal data. They cover orders, order activity, menu versions and ordering policy only. Retain separate full database and Auth backups for disaster recovery.
+Monitor exit status, free space and snapshot age. Configure retention on the backup destination. Snapshots contain personal data. They cover orders, order activity, menu versions, ordering policy, daily counters and gallery metadata. Photos in object storage require a separate copy. Retain separate full database and Auth backups for disaster recovery.
 
 Verify on an isolated recovery host with Bash pipefail enabled
 
     set -o pipefail
     age -d -i "$OFFLINE_IDENTITY" "$SNAPSHOT" | pg_restore --file=/dev/null
 
-Test restore to an isolated, empty matching schema with required reference rows, identity mappings and no outbound triggers. Use pg_restore --exit-on-error --single-transaction against that test database and compare order counts and payment totals. Never pipe directly into production.
+Test restore to an isolated, empty matching schema with required reference rows, identity mappings and no outbound triggers. Disable the assign_order_number and check_order_policy triggers on the isolated orders table before importing historical rows. Re-enable them after restoration and verify that a synthetic order continues the correct daily sequence. Use pg_restore --exit-on-error --single-transaction against that test database and compare order counts and payment totals. Never pipe directly into production.
 
 ### Phase 6.1 review
 
