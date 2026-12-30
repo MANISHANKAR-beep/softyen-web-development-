@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const origin = process.env.SITE_ORIGIN?.trim().replace(/\/$/, '') || 'https://softyen.vercel.app'
 if (!/^https:\/\/[a-z0-9.-]+$/.test(origin) || new URL(origin).origin !== origin) throw Error('Use an HTTPS site origin without a path')
-const verification = process.env.GOOGLE_SITE_VERIFICATION?.trim()
+const verification = process.env.GOOGLE_SITE_VERIFICATION?.trim() || 'E8-gNW9LFbypGpCH3q3CDcDiXeI51CrGTDYqusxFlo0'
 if (verification && !/^[a-zA-Z0-9_-]+$/.test(verification)) throw Error('Expected a Google site verification token')
 const licence = process.env.SOFTYEN_FSSAI?.trim()
 if (licence && !/^\d{14}$/.test(licence)) throw Error('Check the FSSAI number')
