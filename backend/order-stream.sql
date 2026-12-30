@@ -38,7 +38,7 @@ create or replace function softyen.track_desk_change() returns trigger
 language plpgsql security definer set search_path='' as $$
 declare v bigint;
 begin
- update softyen.desk_version set revision=revision+1 returning revision into strict v;
+ update softyen.desk_version set revision=revision+1 where singleton=true returning revision into strict v;
  insert into softyen.desk_changes(order_id,revision)
  values(case when tg_op='DELETE' then old.id else new.id end,v)
  on conflict(order_id) do update set revision=excluded.revision;
