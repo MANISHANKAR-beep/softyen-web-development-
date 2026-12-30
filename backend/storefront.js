@@ -73,18 +73,14 @@ async function start(){
 start()
 
 // Display current policy when the cart opens. The database checks it again on insert.
-window.showShopHours=async function(){
+window.showOrderingStatus=async function(){
   const proceed=document.querySelector('#cpay')
-  let note=document.querySelector('#order-hours')
+  let note=document.querySelector('#order-status')
   if(!note){
     note=document.createElement('p')
-    note.id='order-hours'
+    note.id='order-status'
     note.setAttribute('role','status')
     document.querySelector('#step1 header').after(note)
-  }
-  const format=value=>{
-    const [hour,minute]=value.split(':')
-    return (+hour%12||12)+':'+minute+(+hour<12?' AM':' PM')
   }
   try{
     const res=await fetch(process.env.SOFTYEN_URL+'/rest/v1/rpc/ordering_status',{
@@ -92,10 +88,12 @@ window.showShopHours=async function(){
       body:'{}',cache:'no-store',signal:AbortSignal.timeout(4500)})
     if(!res.ok)throw Error()
     const policy=await res.json()
-    note.textContent=(policy.paused?'Orders paused. ':policy.open?'Pickup hours · ':'Ordering closed. ')+format(policy.opens)+' – '+format(policy.closes)+' IST'
-    proceed.disabled=!policy.open
+    note.textContent=policy.paused?'Online orders are paused. You can still browse the menu.':''
+    note.hidden=!policy.paused
+    proceed.disabled=policy.paused
   }catch{
-    note.textContent='Shop hours will be checked when you place your order.'
+    note.hidden=false
+    note.textContent='Availability will be checked when you place your order.'
     proceed.disabled=false
   }
 }

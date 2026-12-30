@@ -81,7 +81,7 @@ function step(n){if(pending)return;$("#step1").hidden=n!==1;$("#step2").hidden=n
 function openCart(o){
   if(pending&&count())return;
   if(!o){dr.close();return}
-  if(window.showShopHours)window.showShopHours();
+  if(window.showOrderingStatus)window.showOrderingStatus();
   step(1);
   if(!dr.open)dr.showModal();
   $("#cx").focus();

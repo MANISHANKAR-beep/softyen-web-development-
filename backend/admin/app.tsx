@@ -1,6 +1,6 @@
 import {useRef} from 'react'
 import {beginShift,clearShift,expired,resumed,onShift,currentToken} from './shift'
-import {unlock,ting,ringOrders} from './chime'
+import {unlock,ting,ringOrders,watchAudio} from './chime'
 import {Galleria} from './gallery'
 import {Images} from 'lucide-react'
 import {Preferences} from './reliability'
@@ -185,9 +185,15 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
   }
  },[source])
  useEffect(()=>{
-  const start=()=>{void unlock().catch(()=>{})}
-  window.addEventListener('pointerdown',start,{once:true})
-  return ()=>window.removeEventListener('pointerdown',start)
+  const stop=watchAudio()
+  // Ring immediately on push. The order refresh also covers missed pushes.
+  function pushed(event:MessageEvent){
+   if(event.origin===location.origin&&event.data?.type==='orders-changed'&&typeof event.data.id==='string'){
+    void ringOrders([event.data.id]).catch(()=>feedback('Tap Test sound to enable audio'))
+   }
+  }
+  navigator.serviceWorker?.addEventListener('message',pushed)
+  return ()=>{stop();navigator.serviceWorker?.removeEventListener('message',pushed)}
  },[])
  function testTone(){
   feedback('Starting…')

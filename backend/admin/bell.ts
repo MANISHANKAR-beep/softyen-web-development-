@@ -1,4 +1,5 @@
-import {ting,ringOrders} from './chime'
+import {ting,ringOrders,watchAudio} from './chime'
+watchAudio()
 const label=document.getElementById('status')!
 const start=document.getElementById('start')!
 let armed=false
