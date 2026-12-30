@@ -564,3 +564,11 @@ input.invalid{border-color:var(--cherry)}
 .tabs button[data-t="pick"]:not(.on){background:#ffd76a;color:#482218}
 .tabs button[data-t="pick"]:not(.on):before{color:inherit}
 #menu-spot .pickout{overflow-wrap:anywhere}
+
+#instagram{scroll-margin-top:6rem}
+.follow-strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1rem 2rem;background:#ffd76a;color:#482218;border:3px solid #55291c;box-shadow:0 8px #55291c;border-radius:28px;padding:clamp(1.25rem,4vw,3rem) 1rem;text-align:center}
+.follow-strip h2{font-size:clamp(1.6rem,3.6vw,3rem);margin:0;color:inherit;text-wrap:balance}
+.follow-strip a{display:inline-flex;align-items:center;gap:.6rem;border:2px solid #55291c;border-radius:999px;background:#fff7e6;padding:.5rem 1.1rem .5rem .65rem;box-shadow:0 4px #55291c;text-decoration:none;color:#482218;font:normal clamp(1.3rem,2.5vw,1.8rem) var(--display)}
+.follow-strip svg{border-radius:28%;background:radial-gradient(circle at 20% 105%,#ffdc69,#ff5235 36%,#d62486 62%,#6337ca)}
+.follow-strip a:hover{background:#fff;transform:translateY(-2px)}
+.follow-strip a:focus-visible{outline:3px solid #482218;outline-offset:6px}
