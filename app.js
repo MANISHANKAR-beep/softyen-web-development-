@@ -234,29 +234,43 @@ if(mroot){
   var categories=window.TABS.filter(function(t){return t[0]!=="all"});
   var requested=new URLSearchParams(location.search).get("category");
   var linked=MENU.find(function(g){return location.hash==="#g-"+g.id});
-  var tab=linked?linked.tab:categories.some(function(t){return t[0]===requested})?requested:"pick",q="";
+  var tab=linked?linked.tab:categories.some(function(t){return t[0]===requested})?requested:"ice",q="";
   var tabsEl=$("#tabs");
-  tabsEl.innerHTML=[["pick","Can't decide?"]].concat(categories).map(function(t){
+  tabsEl.innerHTML=categories.concat([["pick","Can't decide?"]]).map(function(t){
     return '<button type="button" data-t="'+esc(t[0])+'"'+(t[0]===tab?' class="on"':'')+'>'+esc(t[1])+'</button>'
   }).join("");
   function draw(){
-    mspot.hidden=tab!=="pick"||!!q;
+    var picking=tab==="pick"&&!q;
+    mspot.hidden=!picking;
+    mroot.hidden=picking;
+    $$("button",tabsEl).forEach(function(button){
+      var active=!q&&button.dataset.t===tab;
+      button.classList.toggle("on",active);
+      button.setAttribute("aria-pressed",active);
+    });
+    cartRows.clear();
+    if(picking){mroot.replaceChildren();return}
     var h="";MENU.forEach(function(g){
-      if(tab!=="pick"&&g.tab!==tab)return;
+      if(!q&&g.tab!==tab)return;
       var rows=g.items.filter(function(it){return !q||(it[0]+" "+g.title+" "+(it[2]||"")).toLowerCase().indexOf(q)>-1});
       if(!rows.length)return;
       var gi=GROUP_IMG[g.id]||["photos/06_nutty_mania.jpg","50% 40%"];
       h+='<section class="group" id="g-'+g.id+'"><div class="group-head"><img class="group-thumb" src="'+thumbnail(gi[0],160)+'" alt="'+esc(g.title)+'" style="object-position:'+gi[1]+'" loading="lazy"><h2>'+esc(g.title)+'</h2><span class="group-cnt">'+rows.length+(rows.length===1?" item":" items")+'</span></div><div class="rows">'+rows.map(function(it){var id=g.id+"|"+it[0];
         return '<div class="row" data-id="'+esc(id)+'"><div class="nm">'+esc(it[0])+(it[2]?'<small>'+esc(it[2])+'</small>':'')+'</div><span class="pr">'+rs(it[1])+'</span><div class="qty"><button class="minus" data-add="-1" data-id="'+esc(id)+'" aria-label="Remove one '+esc(it[0])+'">−</button><span class="n">0</span><button data-add="1" data-id="'+esc(id)+'" aria-label="Add '+esc(it[0])+'">+</button></div></div>'}).join("")+'</div></section>'});
-    mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';cartRows.clear();
+    mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';
     $$('.row[data-id]',mroot).forEach(function(row){cartRows.set(row.dataset.id,row)});
     if(window.menuPending){
       $$('.row .pr',mroot).forEach(function(price){price.textContent='…'});
       $$('button',mroot).forEach(function(button){button.disabled=true});
     }else savedShop?.hearts(mroot);
     sync()}
-  $$("button",tabsEl).forEach(function(x){x.setAttribute("aria-pressed",x.classList.contains("on"))});
-  tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;if(tab==="pick"){q="";$("#search").value=""}$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});draw()});
+  tabsEl.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    tab=b.dataset.t;
+    q="";$("#search").value="";
+    cancelAnimationFrame(searchFrame);
+    draw();
+  });
   var searchFrame;
   $("#search").addEventListener("input",function(e){
     var next=e.target.value.trim().toLowerCase();
