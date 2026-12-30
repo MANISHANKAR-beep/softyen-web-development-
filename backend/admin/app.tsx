@@ -13,11 +13,11 @@ import {Ordering} from "./ordering"
 import "../../data.js"
 import {Analytics} from "./analytics"
 import {refreshWorker, AlertPreference} from './alerts'
-import {createAccount,team,url,dashboard,correctPayment,collectPayment,manageOrder,signInAccount,logout} from './live'
+import {createAccount,team,url,dashboard,manageOrder,signInAccount,logout} from './live'
 import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
-type Order={staffPaymentCorrected?:boolean,orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Order={orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
 type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -170,20 +170,6 @@ const format=(key:string,options?:Intl.DateTimeFormatOptions)=>{
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
 const choice=(o:Order)=>methods[o.pickupMethod||'']||(!paid(o)&&methods[o.payment||''])||'Not recorded'
-function PaymentControls({order:o,saving,submit,owner}:{owner:boolean,order:Order,saving:boolean,submit:(o:Order,value:string)=>void}){
- const settled=paid(o)
- const [editing,edit]=useState(false)
- const [value,setValue]=useState(settled?o.payment||'':o.pickupMethod||o.payment||'')
- if(settled&&!owner&&o.staffPaymentCorrected)return <b className="paymentLocked">Staff correction used · Ask an owner for further changes</b>
- if(settled&&!editing)return <button disabled={saving} onClick={()=>edit(true)}>Correct payment method</button>
- return <div className="collection">
- <label>Method used at counter<select aria-label={'Payment method '+code(o)} value={methods[value]?value:''} disabled={saving} onChange={e=>setValue(e.target.value)}>
- <option value="" disabled>Choose method</option>
- {Object.entries(methods).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
- <button className="primary" disabled={saving||!methods[value]||(settled&&value===o.payment)} onClick={()=>submit(o,value)}>{settled?'Save correction':'Confirm payment'}</button>
- {settled&&<button disabled={saving} onClick={()=>{setValue(o.payment||'');edit(false)}}>Cancel edit</button>}
- </div>
-}
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+(o.orderNumber??o.id.slice(0,6).toUpperCase())
@@ -264,22 +250,6 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
   }catch{notify('Could not confirm the change. Check the order before trying again.')}
   finally{lock(false)}
  }
- async function collect(o:Order,value:string){
-  const correction=paid(o)
-  if(saving||!methods[value]||!confirm(correction?
-    'Change '+code(o)+' from '+methods[o.payment||'']+' to '+methods[value]+'? '+(owner?'':'Staff can correct this order only once. ')+'The amount and payment time will stay the same.':
-    'Have you received '+money(o.totalPaise)+' by '+methods[value]+' for '+code(o)+'? This records the payment as paid.'))return
-  lock(true)
-  try{
-   const updated=correction
-    ? url?await correctPayment(token,o.id,o.payment!,value):{...o,payment:value,staffPaymentCorrected:!owner||o.staffPaymentCorrected}
-    : url?await collectPayment(token,o.id,value):{...o,pickupMethod:o.pickupMethod||(methods[o.payment||'']?o.payment:undefined),payment:value,paymentStatus:'paid',paidAt:new Date().toISOString()}
-   if(url)replace({...o,...updated})
-   else setSample(old=>({...old,[o.id]:updated}))
-   notify(code(o)+(correction?' corrected to ':' paid by ')+methods[value]+'.')
-  }catch{notify('Payment update could not be verified. Refresh and check the order before retrying.')}
-  finally{lock(false)}
- }
  const now=useMemo(()=>rows.filter(r=>day(r.created_at)===today),[rows,today])
  const bookings=useMemo(()=>rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!)),[rows])
  const next=bookings.filter(r=>Date.parse(r.receipt.pickup!)>=Date.now())
@@ -316,7 +286,7 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  <small>{period===7?format(d,{weekday:'short'}):i%Math.ceil(period/7)===0?d.slice(-2):' '}</small></button>)}</div></section>
  const metrics=(list:Row[])=><div className="metrics">{[
  {label:'Orders',value:list.length,icon:ShoppingBag},{label:'Paid revenue',value:todayPayments?money(todayPayments.revenue):amount(list.filter(r=>paid(r.receipt))),icon:IndianRupee},
- {label:'Payment due',value:amount(list.filter(r=>r.receipt.paymentStatus==='unpaid')),icon:Wallet},
+ {label:'Unverified amount',value:amount(list.filter(r=>r.receipt.paymentStatus==='unpaid')),icon:Wallet},
  {label:'Cake orders',value:list.filter(r=>cake(r.receipt)).length,icon:CakeSlice}
  ].map(({label,value,icon:Icon})=><article key={label}><Icon/><span>{label}</span><strong>{value}</strong></article>)}</div>
  const table=(list:Row[])=><div className="table"><div className="grid labels"><span>Order</span><span>Items</span><span>Pickup · IST</span><span>Payment</span><span>Amount</span></div>
@@ -327,13 +297,11 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
   }
  }}><summary className="grid">
  <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at))}</small></b><span>{o.name&&<strong className="pickupName">{o.name}</strong>}{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
- <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:'Chose '+choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
+ <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Pay at pickup':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
  <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
  {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
  {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
- {(o.status==='confirmed'||(!owner&&!o.status))&&(o.paymentStatus==='unpaid'||(paid(o)&&methods[o.payment||'']))&&
- <PaymentControls owner={owner} key={[o.id,o.paymentStatus,o.payment].join(':')} order={o} saving={saving} submit={collect}/>}
  {owner&&page===1&&<div className="orderActions">
  {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
  {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
@@ -366,10 +334,10 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section>
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
  {(page===1||owner&&page===3)&&<>
- {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>Open an order and mark it paid only after collecting payment at the counter.</p></>}
+ {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>The customer’s payment method is final. Payments are collected at the counter.</p></>}
  <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, name, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
  <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
- <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v}</option>)}</select>
+ <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v==='Unpaid'?'Pay at pickup':v}</option>)}</select>
  <button className="link" onClick={()=>go(page)}>Reset</button></div><OrderPages key={JSON.stringify([page,q,when,filter])} rows={filtered} render={table}/></section></>}
  {owner&&page===2&&<><section><Calendar chosen={chosen} choose={choose} bookings={bookings}/></section><section><h2>Pickups · {format(chosen)}</h2>{table(bookings.filter(r=>day(r.receipt.pickup!)===chosen))}</section></>}
  {owner&&page===4&&<Analytics rows={historyRows} token={token} reload={reload}/>}
@@ -607,7 +575,7 @@ function Staff({token}:{token:string}){
  <section className="staff">
  <h2>{target?'Reset password for '+target.username:'Create account'}</h2>
  <div role="status">{message}</div>
- <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can view orders, phone numbers and payment details and confirm payments at pickup.'}</p>
+ <p>{target?'Verify your own password to change the password for '+target.username+'.':role==='owner'?'Owners have full access, including creating other owners.':'Staff can view orders, phone numbers and payment details.'}</p>
  {!url&&<p className="hint">Preview only · Sign-in details and account changes are disabled.</p>}
  <form key={attempt} method="post" autoComplete={target?.self?'on':'off'} onSubmit={create} noValidate onInput={e=>{
   const field=(e.target as HTMLInputElement).name
@@ -615,7 +583,7 @@ function Staff({token}:{token:string}){
   say('')
  }}>
  {target?.self&&<input type="hidden" name="username" autoComplete="username" value={target.username}/>}
- {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Orders and payment confirmation</option><option value="owner">Owner · Full access</option></select></label>}
+ {!target&&<label>Account role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}><option value="staff">Staff · Orders and payment details · Read only</option><option value="owner">Owner · Full access</option></select></label>}
  {!target&&<p>Username assigned automatically · SY-{role.toUpperCase()}-…</p>}
  <fieldset style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}} disabled={!url}>
  <Secret label={target?'New password':'Password'} invalid={issue?.field==='password'}/>
@@ -636,7 +604,7 @@ function Staff({token}:{token:string}){
  {loaded&&!members.length&&<div className="empty"><Users/><p>No accounts yet</p></div>}
  {members.map(m=>{
  const name=m.username
- return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy||!url} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
+ return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment details · Read only'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy||!url} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
  {url&&loaded&&<Sessions token={token} members={members}/>}
  </section></div>
