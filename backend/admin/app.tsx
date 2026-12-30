@@ -1,3 +1,4 @@
+import {post} from './live'
 import {orderStream} from './order-stream'
 import {useRef} from 'react'
 import {beginShift,clearShift,watchSession,resumed,currentToken} from './shift'
@@ -50,6 +51,8 @@ function mergeOrders(rows:Row[],updates:(Row|{removed:string})[]){
 
 function App(){
  const cursor=useRef<{revision:number,role:string}|undefined>(undefined)
+ const [remember,trust]=useState(false)
+ const [streaming,connected]=useState(false)
  const [offline,disconnected]=useState(false)
  const [revision,refreshOrders]=useState(0)
  const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
@@ -89,18 +92,21 @@ function App(){
    }
    finally{loading=false;if(queued){queued=false;void load()}}
   }
+  function lost(){disconnected(true)}
+  window.addEventListener('offline',lost)
   function resume(){if(!document.hidden)void load()}
   function push(event:MessageEvent){
    if(event.origin===location.origin && ['orders-changed','open-orders'].includes(event.data?.type))void load()
   }
   navigator.serviceWorker?.addEventListener('message',push)
   load()
-  const stop=orderStream(token,()=>{void load()})
+  connected(false)
+  const stop=orderStream(token,()=>{void load()},ok=>{if(active)connected(ok)})
   window.addEventListener('pageshow',resume)
   window.addEventListener('online',resume)
   const timer=setInterval(load,refresh)
   document.addEventListener('visibilitychange',resume)
-  return ()=>{active=false;stop?.();window.removeEventListener('pageshow',resume);window.removeEventListener('online',resume);clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
+  return ()=>{active=false;window.removeEventListener('offline',lost);stop?.();window.removeEventListener('pageshow',resume);window.removeEventListener('online',resume);clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
  },[token,refresh,revision])
  useEffect(watchSession,[])
  const [busy,wait]=useState(false)
@@ -115,7 +121,17 @@ function App(){
     const username=String(form.get('username')).trim().toUpperCase()
     const password=String(form.get('password'))
     const session=await signInAccount({username,password})
-    beginShift(session);login(session.access_token)
+    let persistent=false
+    if(remember){
+     try{
+      const response=await post('/rest/v1/rpc/shop_devices',{operation:'register',device_label:String(form.get('device')||'').trim()},session.access_token)
+      persistent=await response.json()===true
+     }catch{
+      fail('Could not remember this device. Check the connection or sign in without remembering it.')
+      return
+     }
+    }
+    trust(false);beginShift(session,persistent);login(session.access_token)
     offerPasswordSave(username,password)
     return
    }
@@ -127,9 +143,11 @@ function App(){
  }
  if(!ready)return <div className="auth"><form id="dashboard-login" method="post" autoComplete="on" onSubmit={signIn}>
  <img src="/logo.jpg" width="84" alt="Softyen"/><h1>Welcome back</h1>
- {url&&<p>Use a trusted device. You stay signed in until you sign out or access expires.</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
+ {url&&<p>Owner sign-ins last for this tab. Staff can stay signed in on a shop device.</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
  <label>{url?'Username':'Email'}<input type={url?'text':'email'} autoCapitalize="none" name={url?"username":"email"} placeholder={url?"SY-STAFF-01":undefined} autoComplete="username" required/></label>
  <Secret label="Password" current/>
+ {url&&<><label className="remember"><input type="checkbox" checked={remember} onChange={e=>trust(e.target.checked)}/>Remember this device for staff</label>
+ {remember&&<label>Shop device name<input name="device" required pattern=".*\S.*" maxLength={40} placeholder="Counter tablet" autoComplete="off"/></label>}</>}
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||!!token}>{busy||token?'Signing in…':'Sign in'}</button>
  {url&&<details className="recovery"><summary>Need help signing in?</summary><p>Ask another owner to open Accounts and choose Reset password next to your username. If all owners are locked out, contact your Supabase project administrator. Never share your current password.</p></details>}
@@ -140,7 +158,7 @@ function App(){
   form.requestSubmit()
  }}>{role} demo</button>)}</div>}
  </form></div>
- return <>{offline&&<div role="alert" className="offline">Reconnecting · Orders may be out of date</div>}<Desk reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{clearShift();show(false);login('');void logout(token).catch(()=>{})}}/></>
+ return <>{offline&&<div role="alert" className="offline">{navigator.onLine?'Reconnecting':'Offline'} · Orders may be out of date</div>}<Desk connection={offline?navigator.onLine?'Reconnecting':'Offline':streaming?'Live':'Reconnecting'} reload={()=>refreshOrders(i=>i+1)} token={token} replace={receipt=>set(prev=>prev.map(r=>r.receipt.id===receipt.id?{...r,receipt}:r))} refresh={refresh} setRefresh={setRefresh} rows={rows} owner={total!==undefined} leave={()=>{clearShift();show(false);login('');void logout(token).catch(()=>{})}}/></>
 }
 const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity','Galleria']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History,Images]
@@ -169,7 +187,7 @@ function PaymentControls({order:o,saving,submit,owner}:{owner:boolean,order:Orde
 const amount=(rows:Row[])=>money(rows.reduce((n,r)=>n+r.receipt.totalPaise,0))
 const itemName=(i:Order['items'][number])=>i.id.split('|')[1]||i.id
 const code=(o:Order)=>'#'+(o.orderNumber??o.id.slice(0,6).toUpperCase())
-function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
+function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:{connection:string,reload:()=>void,token:string,replace:(o:Order)=>void,refresh:number,setRefresh:(n:number)=>void,rows:Row[],owner:boolean,leave:()=>void}){
  const [soundResult,feedback]=useState('')
  const openedKey='orders-opened-'+day(Date.now())
  function opened(){
@@ -329,7 +347,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  <small>WORKSPACE</small>
  {pages.map((p,i)=>{const Icon=icons[i];return (owner||i===1)&&<button className={page===i?'active':''} key={p} onClick={()=>go(i)}><Icon/>{p}</button>})}
  <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
- <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status">{url?'Live orders':'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
+ <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status" role="status" data-state={connection}>{url?connection:'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
  {page!==4&&<div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>}
  <div className="ringBar">
  <button className="ringCount" onClick={()=>go(1)} aria-live="polite">{unread.size>0&&<i className="newDot"/>}{unread.size} new {unread.size===1?'order':'orders'}</button>
@@ -620,6 +638,7 @@ function Staff({token}:{token:string}){
  const name=m.username
  return <div className="row" key={m.id}><div><b>{name}</b><p>{m.role==='owner'?'Owner · Full access':'Staff · Orders and payment confirmation'}{m.self?' · You':''}</p></div><button disabled={busy} onClick={()=>switchMode(m)}>Reset password</button>{m.role==='staff'&&<button disabled={busy||!url} className="link" onClick={()=>update('remove',m.id,name)}>Revoke access</button>}</div>
  })}
+ {url&&loaded&&<Sessions token={token} members={members}/>}
  </section></div>
 }
 
@@ -641,4 +660,29 @@ function OrderPages({rows,render}:{rows:Row[],render:(list:Row[])=>React.ReactNo
  <button disabled={!current} onClick={()=>jump(current-1)}>Previous</button>
  <button disabled={current>=pages-1} onClick={()=>jump(current+1)}>Next</button></div>
  return <>{rows.length>25&&controls}{render(rows.slice(start,start+size))}{rows.length>size&&controls}</>
+}
+
+function Sessions({token,members}:{token:string,members:Awaited<ReturnType<typeof team>>}){
+ type Device={id:string,user:string,label:string|null,started:string}
+ const [devices,setDevices]=useState<Device[]>([])
+ const [busy,setBusy]=useState(false),[message,say]=useState('')
+ async function update(target?:string){
+  if(target&&!confirm('End this staff session? They will need to sign in again.'))return
+  setBusy(true);say('')
+  try{
+   const response=await post('/rest/v1/rpc/shop_devices',{operation:target?'revoke':'list',target},token)
+   setDevices(await response.json())
+   if(target)say('Session ended. Other devices stay signed in.')
+  }catch{say('Could not update sessions. Please refresh and try again.')}
+  finally{setBusy(false)}
+ }
+ useEffect(()=>{void update()},[token,members])
+ return <div className="sessions">
+ <div className="between"><h2>Staff sessions</h2><button disabled={busy} className="link" onClick={()=>update()}>Refresh</button></div>
+ <p role="status">{message||(busy?'Updating…':!devices.length?'No staff sessions.':'')}</p>
+ {devices.map(d=><div className="row" key={d.id}><div>
+ <b>{d.label||'Unnamed session'}</b>
+ <p>{members.find(m=>m.id===d.user)?.username||'Staff'} · {new Date(d.started).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</p>
+ </div><button className="link" disabled={busy} onClick={()=>update(d.id)}>Sign out</button></div>)}
+ </div>
 }

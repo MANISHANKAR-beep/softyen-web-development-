@@ -146,3 +146,8 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .ordersPage .table details.fresh summary{background:#fff1bc;box-shadow:inset 5px 0 #f59a00;padding-left:15px}
 .ordersPage .table details.fresh summary:hover{background:#ffe89e}
 .paymentLocked{display:inline-block;padding:9px 12px;border-radius:10px;color:#105739;background:#ddf8e9;font-size:14px}
+.auth label.remember{display:flex;align-items:center;gap:10px;cursor:pointer}
+.auth .remember input{width:20px;height:20px;min-height:0;margin:0;accent-color:#693613}
+.sessions{margin-top:24px;border-top:1px solid #eaded5;padding-top:18px;overflow-wrap:anywhere}
+.status[data-state=Reconnecting]:before{background:#b66400;box-shadow:0 0 0 4px #ffedc1}
+.status[data-state=Offline]:before{background:#bb3838;box-shadow:0 0 0 4px #fce1de}

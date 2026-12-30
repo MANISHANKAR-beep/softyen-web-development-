@@ -32,3 +32,19 @@ test('persistent sessions survive reload, outages and IST midnight until sign-ou
  shift.clearShift()
  assert.equal(load().onShift(),false)
 })
+test('tab sessions expire on close and trusted sessions survive a new tab',()=>{
+ const store=()=>{
+  const data=new Map()
+  return {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
+ }
+ const localStorage=store(),tab=store()
+ const load=sessionStorage=>vm.runInNewContext(source+';shift',{crypto,localStorage,sessionStorage})
+ const session={access_token:'test',refresh_token:'renew',expires_at:1000}
+ load(tab).beginShift(session,false)
+ assert.equal(load(tab).resumed,'test')
+ assert.equal(load(store()).resumed,undefined)
+ load(tab).beginShift(session,true)
+ assert.equal(load(store()).resumed,'test')
+ load(store()).clearShift()
+ assert.equal(load(tab).resumed,undefined)
+})

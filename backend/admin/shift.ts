@@ -1,10 +1,11 @@
 import {post,url} from './live'
 type Session={access_token:string,refresh_token:string,expires_at:number,loginId:string}
 const key='sy-dashboard-session-v2'
+let storage=typeof sessionStorage!=='undefined'&&sessionStorage.getItem(key)?sessionStorage:localStorage
 function restore():Session|undefined{
  if(!url)return
  try{
-  const saved=JSON.parse(localStorage.getItem(key)||'null')
+  const saved=JSON.parse(storage.getItem(key)||'null')
   if(saved?.loginId&&saved.access_token&&saved.refresh_token&&saved.expires_at)return saved
  }catch{}
 }
@@ -14,14 +15,16 @@ export const onShift=()=>!!shift
 export function clearShift(){
  const old=shift
  shift=undefined
- try{if(old&&restore()?.loginId===old.loginId)localStorage.removeItem(key)}catch{}
+ try{if(old&&restore()?.loginId===old.loginId)storage.removeItem(key)}catch{}
 }
 function persist(session:Session){
- localStorage.setItem(key,JSON.stringify(session))
+ storage.setItem(key,JSON.stringify(session))
  shift=session
 }
-export function beginShift(session:Omit<Session,'loginId'>){
+export function beginShift(session:Omit<Session,'loginId'>,remember=true){
  if(!session.refresh_token||!session.expires_at)throw Error('Missing renewable session')
+ clearShift()
+ storage=remember?localStorage:sessionStorage
  persist({access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at,loginId:crypto.randomUUID()})
 }
 export function watchSession(){
