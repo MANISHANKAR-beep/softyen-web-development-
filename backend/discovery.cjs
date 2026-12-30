@@ -66,7 +66,8 @@ for (const [name,[title,description,image]] of Object.entries(pages)) {
     const catalog={}
     require('node:vm').runInNewContext(fs.readFileSync('data.js','utf8'),{window:catalog})
     const {TABS}=catalog
-    const buttons=TABS.map(([,label])=>'<button disabled>'+escape(label)+'</button>').join('')
+    const buttons=[['pick',"Can't decide?"],...TABS.filter(([id])=>id!=='all')].map(([,label])=>'<button disabled>'+escape(label)+'</button>').join('')
+    html=html.replace('<head>', '<head><link rel="preconnect" href="https://pyusurrakelvdxvzxqye.supabase.co" crossorigin><link rel="preload" href="data.js" as="script">'+(process.env.SUPABASE_URL?'<link rel="preload" href="storefront.js" as="script">':'')+'')
     html=html.replace('id="tabs"></div>', 'id="tabs">'+buttons+'</div>')
   }
   fs.writeFileSync(file,html)

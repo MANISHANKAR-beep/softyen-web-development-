@@ -14,8 +14,8 @@ export async function signInAccount(credentials:object){
  if(!result.access_token)throw Error()
  return result
 }
-export async function dashboard(token:string){
- return (await post('/rest/v1/rpc/softyen_team',{action:'orders',target:''},token)).json()
+export async function dashboard(token:string,cursor?:{revision:number,role:string}){
+ return (await post('/rest/v1/rpc/desk_updates',{since:cursor?.revision??null,previous_role:cursor?.role??null},token)).json()
 }
 export async function logout(token:string){
  try{if(url)await post('/auth/v1/logout?scope=local',{},token)}finally{location.reload()}

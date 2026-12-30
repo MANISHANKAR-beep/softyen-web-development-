@@ -29,6 +29,6 @@ Deno.serve(async (req:Request)=>{
     if(!res.ok)return denied()
     const session=await res.json()
     if(!session.access_token||session.user?.id!==account.id||await attempt(account.id)!==true)return denied()
-    return Response.json({access_token:session.access_token,...(account.role==='staff'?{refresh_token:session.refresh_token,expires_at:session.expires_at}:{})},{headers})
+    return Response.json({access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at},{headers})
   }catch{return reply(503,'Login unavailable')}
 })

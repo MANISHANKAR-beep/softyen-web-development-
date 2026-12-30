@@ -97,9 +97,10 @@ Deno.serve(async req=>{
   if(!parsed.success||!parsed.data.expectedPaise)return reply(400,{message:'Check your phone, cart and pickup details.'})
   const data=parsed.data
   const args={request_id:hash(key),signature:hash(JSON.stringify(data)),dry_run:req.headers.get('x-rollback')==='yes'}
-  let saved=await rpc('edge_pickup',{...args,payload:null,revision:null})
+  const preflight=await rpc('pickup_preflight',{request_id:args.request_id,signature:args.signature})
+  let saved=preflight.saved
   if(!saved){
-   const {revision,entries}=await rpc('softyen_menu',{})
+   const {revision,entries}=preflight.menu
    const menu={...site,...renderCatalog(site,entries??seed(site))}
    const payload=buildReceipt(data,menu)
    if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod})

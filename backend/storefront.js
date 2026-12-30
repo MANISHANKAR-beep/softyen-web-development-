@@ -52,11 +52,17 @@ import {measure,visitHeader} from './visits'
 window.softyenMetrics={measure,visitHeader}
 measure('view')
 async function start(){
+  const fastMenu=!!document.getElementById("menu")
   try {
-    const response=await fetch(process.env.SOFTYEN_URL+'/rest/v1/rpc/softyen_menu',{
+    const request=fetch(process.env.SOFTYEN_URL+'/rest/v1/rpc/softyen_menu',{
       method:'POST',headers:{apikey:process.env.SOFTYEN_KEY,'Content-Type':'application/json'},
       body:'{}',cache:'no-store',signal:AbortSignal.timeout(5000)
     })
+    if(fastMenu){
+      window.menuPending=true
+      require('../app.js')
+    }
+    const response=await request
     if(!response.ok)throw Error()
     const {entries,revision}=await response.json()
     if(entries)Object.assign(window,renderCatalog(window,entries),{revision})
@@ -67,7 +73,10 @@ async function start(){
     notice.textContent='Showing the saved menu. Prices and availability will be checked at checkout.'
     document.querySelector('main').prepend(notice)
   }
-  require('../app.js')
+  if(fastMenu&&window.finishMenu){
+    window.menuPending=false
+    window.finishMenu()
+  }else require('../app.js')
   storefrontReady=true;
 }
 start()

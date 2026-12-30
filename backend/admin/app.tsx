@@ -1,5 +1,6 @@
+import {orderStream} from './order-stream'
 import {useRef} from 'react'
-import {beginShift,clearShift,expired,resumed,onShift,currentToken} from './shift'
+import {beginShift,clearShift,watchSession,resumed,currentToken} from './shift'
 import {unlock,ting,ringOrders,watchAudio} from './chime'
 import {Galleria} from './gallery'
 import {Images} from 'lucide-react'
@@ -36,7 +37,19 @@ function offerPasswordSave(id:string,password:string){
  }
 }
 
+function mergeOrders(rows:Row[],updates:(Row|{removed:string})[]){
+ const changes=new Map<string,Row|null>()
+ for(const update of updates){
+  if('removed' in update)changes.set(update.removed,null)
+  else changes.set(update.receipt.id,update)
+ }
+ const merged=rows.filter(row=>!changes.has(row.receipt.id))
+ for(const row of changes.values())if(row)merged.push(row)
+ return merged.sort((a,b)=>b.created_at.localeCompare(a.created_at))
+}
+
 function App(){
+ const cursor=useRef<{revision:number,role:string}|undefined>(undefined)
  const [offline,disconnected]=useState(false)
  const [revision,refreshOrders]=useState(0)
  const [refresh,setRefresh]=useState(Number(localStorage.getItem("deskRefresh"))||15000)
@@ -44,7 +57,7 @@ function App(){
  const [rows,set]=useState<Row[]>([]),[total,sum]=useState<number>()
  const [term,search]=useState(''),[cakes,filter]=useState(false),[ready,show]=useState(false)
  useEffect(()=>{
-  if(!token)return
+  if(!token){cursor.current=undefined;return}
   let active=true, loading=false,queued=false
   async function load(){
    if(!active)return
@@ -55,9 +68,13 @@ function App(){
      const current=await currentToken(token)
      if(!active)return
      if(current!==token){login(current);return}
-     const data=await dashboard(token)
-     if(active)disconnected(false)
-     if(active){set(data.orders);sum(data.unpaid_paise);show(true)}
+     const data=await dashboard(token,cursor.current)
+     if(!active)return
+     disconnected(false)
+     cursor.current={revision:data.revision,role:data.role}
+     if(data.full){
+      set(data.orders);sum(data.role==='owner'?data.unpaid_paise??0:undefined);show(true)
+     }else if(data.orders.length)set(rows=>mergeOrders(rows,data.orders))
      return
     }
     const [a,b]=await Promise.all(['orders','summary'].map(path=>fetch('/api/v1/'+path,{headers:{Authorization:'Bearer '+token}})))
@@ -78,26 +95,14 @@ function App(){
   }
   navigator.serviceWorker?.addEventListener('message',push)
   load()
+  const stop=orderStream(token,()=>{void load()})
+  window.addEventListener('pageshow',resume)
   window.addEventListener('online',resume)
   const timer=setInterval(load,refresh)
   document.addEventListener('visibilitychange',resume)
-  return ()=>{active=false;window.removeEventListener('online',resume);clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
+  return ()=>{active=false;stop?.();window.removeEventListener('pageshow',resume);window.removeEventListener('online',resume);clearInterval(timer);document.removeEventListener('visibilitychange',resume);navigator.serviceWorker?.removeEventListener('message',push)}
  },[token,refresh,revision])
- useEffect(()=>{
-  if(!url||!token)return
-  let last=Date.now()
-  function check(){
-   if(onShift()?expired():Date.now()-last>=15*60*1000){
-    clearShift();show(false);login('');void logout(token).catch(()=>{})
-   }
-  }
-  function activity(){check();last=Date.now()}
-  const events=['pointerdown','keydown','scroll']
-  events.forEach(event=>window.addEventListener(event,activity))
-  document.addEventListener('visibilitychange',check)
-  const timer=setInterval(check,10000)
-  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check);events.forEach(event=>window.removeEventListener(event,activity))}
- },[token])
+ useEffect(watchSession,[])
  const [busy,wait]=useState(false)
  const demo=document.querySelector('meta[name="demo"]')
  async function signIn(e:React.FormEvent<HTMLFormElement>){
@@ -122,7 +127,7 @@ function App(){
  }
  if(!ready)return <div className="auth"><form id="dashboard-login" method="post" autoComplete="on" onSubmit={signIn}>
  <img src="/logo.jpg" width="84" alt="Softyen"/><h1>Welcome back</h1>
- {url&&<p>Sign in to the Softyen dashboard</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
+ {url&&<p>Use a trusted device. You stay signed in until you sign out or access expires.</p>}{demo&&<div className="hint">Sample accounts · Choose a role below</div>}
  <label>{url?'Username':'Email'}<input type={url?'text':'email'} autoCapitalize="none" name={url?"username":"email"} placeholder={url?"SY-STAFF-01":undefined} autoComplete="username" required/></label>
  <Secret label="Password" current/>
  {error&&<p role="alert">{error}</p>}
@@ -139,7 +144,11 @@ function App(){
 }
 const pages=['Overview','Orders','Cake bookings','Payments','Analytics','Menu','Accounts','Settings','Customers','Reports','Activity','Galleria']
 const icons=[LayoutDashboard,ShoppingBag,CakeSlice,Wallet,ChartColumn,BookOpen,Users,Settings,ContactRound,FileSpreadsheet,History,Images]
-const format=(key:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'short'})=>new Date(key+'T12:00Z').toLocaleDateString('en-IN',{...options,timeZone:'UTC'})
+const shortDate=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',timeZone:'UTC'})
+const format=(key:string,options?:Intl.DateTimeFormatOptions)=>{
+ const stamp=new Date(key+'T12:00Z')
+ return options?stamp.toLocaleDateString('en-IN',{...options,timeZone:'UTC'}):shortDate.format(stamp)
+}
 const paid=(o:Order)=>o.paymentStatus==='paid'
 const methods:Record<string,string>={cash:'Cash',upi:'UPI',card:'Card'}
 const choice=(o:Order)=>methods[o.pickupMethod||'']||(!paid(o)&&methods[o.payment||''])||'Not recorded'
@@ -257,10 +266,19 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  const bookings=useMemo(()=>rows.filter(r=>cake(r.receipt)&&r.receipt.pickup).sort((a,b)=>Date.parse(a.receipt.pickup!)-Date.parse(b.receipt.pickup!)),[rows])
  const next=bookings.filter(r=>Date.parse(r.receipt.pickup!)>=Date.now())
  const archive=owner&&page===1&&(filter==='Cancelled'||filter==='Deleted')
- const candidates=archive?historyRows.filter(r=>r.receipt.status===filter.toLowerCase()):rows
- const filtered=candidates.filter(({receipt:o,created_at})=>
- (!when||day(created_at)===when)&&(archive||filter==='All'||(filter==='Cakes'&&cake(o))||(filter==='Paid'&&paid(o))||(filter==='Unpaid'&&o.paymentStatus==='unpaid'))&&
- (/^#\d+$/.test(q.trim())?String(o.orderNumber)===q.trim().slice(1):[o.phone,o.name,o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,''))))
+ const filtered=useMemo(()=>{
+  if(page!==1&&page!==3)return []
+  const term=q.trim().toLowerCase(),number=/^#\d+$/.test(term)
+  if(!term&&!when&&filter==='All')return rows
+  const needle=term.replace(/^#/,'')
+  return (archive?historyRows:rows).filter(({receipt:o,created_at})=>{
+   if(when&&day(created_at)!==when)return false
+   if(archive?o.status!==filter.toLowerCase():filter==='Cakes'?!cake(o):filter==='Paid'?!paid(o):filter==='Unpaid'&&o.paymentStatus!=='unpaid')return false
+   if(!term)return true
+   if(number)return String(o.orderNumber)===needle
+   return [o.phone,o.name,o.id,...o.items.map(itemName)].join(' ').toLowerCase().includes(needle)
+  })
+ },[page,archive,rows,historyRows,when,filter,q])
  const range=Array.from({length:period},(_,i)=>shift(today,i+1-period))
  const dailyCounts=new Map(range.map(d=>[d,0]))
  let recentCount=0,recentValue=0
@@ -290,7 +308,7 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
    if(unread.has(o.id))localStorage.setItem(openedKey,JSON.stringify([...opened().add(o.id)]))
   }
  }}><summary className="grid">
- <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at),{day:'numeric',month:'short'})}</small></b><span>{o.name&&<strong className="pickupName">{o.name}</strong>}{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
+ <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at))}</small></b><span>{o.name&&<strong className="pickupName">{o.name}</strong>}{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
  <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Unpaid':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:'Chose '+choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
  <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
@@ -345,9 +363,9 @@ function Desk({rows:source,token,replace,owner,leave,refresh,setRefresh,reload}:
  {owner&&page===6&&<Staff token={token}/>}
  {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>
 
- <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Dashboard refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
+ <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Backup refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
  {url&&!owner&&page===1&&<AlertPreference token={token}/>}
- <footer>Softyen · Sowcarpet · Orders update every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
+ <footer>Softyen · Sowcarpet · Backup refresh every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
 }
 function Calendar({chosen,choose,bookings}:{chosen:string,choose:(d:string)=>void,bookings:Row[]}){
  const counts=useMemo(()=>{

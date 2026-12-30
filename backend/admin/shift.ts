@@ -1,44 +1,50 @@
-import {ist} from './report'
 import {post,url} from './live'
-type Session={access_token:string,refresh_token:string,expires_at:number}
-const key='sy-staff-shift'
-function restore(){
+type Session={access_token:string,refresh_token:string,expires_at:number,loginId:string}
+const key='sy-dashboard-session-v2'
+function restore():Session|undefined{
  if(!url)return
  try{
-  const saved=JSON.parse(sessionStorage.getItem(key)||'null')
-  if(saved?.day===ist(Date.now())&&saved?.refresh_token)return saved as Session & {day:string}
-  sessionStorage.removeItem(key)
+  const saved=JSON.parse(localStorage.getItem(key)||'null')
+  if(saved?.loginId&&saved.access_token&&saved.refresh_token&&saved.expires_at)return saved
  }catch{}
 }
 let shift=restore()
 export const resumed=shift?.access_token
 export const onShift=()=>!!shift
-export const expired=()=>!!shift&&shift.day!==ist(Date.now())
 export function clearShift(){
+ const old=shift
  shift=undefined
- try{sessionStorage.removeItem(key)}catch{}
+ try{if(old&&restore()?.loginId===old.loginId)localStorage.removeItem(key)}catch{}
 }
-export function beginShift(session:Session){
- clearShift()
- if(!session.refresh_token)return
- shift={...session,day:ist(Date.now())}
- persist()
+function persist(session:Session){
+ localStorage.setItem(key,JSON.stringify(session))
+ shift=session
 }
-function persist(){
- try{sessionStorage.setItem(key,JSON.stringify(shift))}catch{}
+export function beginShift(session:Omit<Session,'loginId'>){
+ if(!session.refresh_token||!session.expires_at)throw Error('Missing renewable session')
+ persist({access_token:session.access_token,refresh_token:session.refresh_token,expires_at:session.expires_at,loginId:crypto.randomUUID()})
+}
+export function watchSession(){
+ function changed(event:StorageEvent){
+  if((event.key===key||event.key===null)&&restore()?.loginId!==shift?.loginId)location.reload()
+ }
+ window.addEventListener('storage',changed)
+ return ()=>window.removeEventListener('storage',changed)
 }
 let pending:Promise<string>|undefined
 export async function currentToken(token:string){
- const previous=shift
- if(!previous)return token
- if(expired())throw Error('Sign in')
- if(previous.expires_at*1000>Date.now()+90000)return previous.access_token
- if(!pending)pending=(async()=>{
-  const next=await (await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:previous.refresh_token})).json()
-  if(previous!==shift||expired()||!next.access_token||!next.refresh_token||!next.expires_at)throw Error('Sign in')
-  shift={access_token:next.access_token,refresh_token:next.refresh_token,expires_at:next.expires_at,day:previous.day}
-  persist()
+ if(!shift)return token
+ const id=shift.loginId
+ async function renew(){
+  const saved=restore()
+  if(!saved||saved.loginId!==id||shift?.loginId!==id)throw Error('Sign in')
+  if(saved.expires_at*1000>Date.now()+90000)return saved.access_token
+  const next=await (await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:saved.refresh_token})).json()
+  if(restore()?.loginId!==id||shift?.loginId!==id||!next.access_token||!next.refresh_token||!next.expires_at)throw Error('Sign in')
+  persist({access_token:next.access_token,refresh_token:next.refresh_token,expires_at:next.expires_at,loginId:id})
   return next.access_token as string
- })().finally(()=>{pending=undefined})
+ }
+ async function locked(){return navigator.locks?await navigator.locks.request(key,renew):renew()}
+ if(!pending)pending=locked().finally(()=>{pending=undefined})
  return pending
 }

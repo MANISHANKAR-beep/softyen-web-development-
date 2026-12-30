@@ -45,7 +45,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' https://pyusurrakelvdxvzxqye.supabase.co; connect-src https://pyusurrakelvdxvzxqye.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+          "value": "default-src 'self'; img-src 'self' https://pyusurrakelvdxvzxqye.supabase.co; connect-src wss://pyusurrakelvdxvzxqye.supabase.co https://pyusurrakelvdxvzxqye.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
         }
       ]
     },
