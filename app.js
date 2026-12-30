@@ -216,28 +216,18 @@ if(mroot){
     combo:["photos/14_veg_burger.jpg","50% 50%"],
     extras:["photos/07_rainbow_sundae.jpg","50% 40%"]
   };
-  var SPOT_PICKS=[
-    ["waffle|Mango Mania","photos/08_waffle_cone.jpg","50% 20%","Waffle Cone"],
-    ["falooda|Special Royal Falooda","photos/09_falooda.jpg","50% 26%","Royal Pick"],
-    ["jello|Double Jellos","photos/10_double_jellos.jpg","50% 45%","Fruity"],
-    ["shakes|Oreo Shake","photos/11_thick_shake.jpg","50% 28%","Thick Shake"],
-    ["soda|Blueberry Soda","photos/blueberry-takeaway.jpg","50% 38%","Chilled"],
-    ["pizza|Mix Veg Pizza","photos/13_pizza.jpg","50% 50%","Cheesy"]
-  ];
-  var tab=new URLSearchParams(location.search).get("category")==="ice"?"ice":"all",q="";
-  var tabsEl=$("#tabs");tabsEl.innerHTML=window.TABS.map(function(t){return '<button data-t="'+t[0]+'"'+(t[0]===tab?' class="on"':'')+'>'+t[1]+'</button>'}).join("");
-  function drawSpot(){
-    if(!mspot)return;
-    if(tab!=="all"||q){mspot.innerHTML="";return}
-    mspot.innerHTML='<div class="spot-wrap"><div class="spot-head"><h2>Visual favourites</h2><span class="muted">Tap to add right away</span></div><div class="crave-grid spot-grid">'+SPOT_PICKS.map(function(sp){
-      var it=ITEMS[sp[0]];if(!it)return "";
-      return '<article class="crave-card"><div class="crave-img"><img src="'+thumbnail(sp[1],560)+'" alt="'+esc(it.name)+'" style="object-position:'+sp[2]+'" loading="lazy"><span class="crave-tag">'+esc(sp[3])+'</span></div><div class="crave-body"><small>'+esc(it.group)+'</small><h3>'+esc(it.name)+'</h3><div class="crave-foot"><span class="pr">'+rs(it.price)+'</span><button class="btn sm" data-add="1" data-id="'+esc(sp[0])+'">+ Add</button></div></div></article>';
-    }).join("")+'</div></div>';
-  }
+  var categories=window.TABS.filter(function(t){return t[0]!=="all"});
+  var requested=new URLSearchParams(location.search).get("category");
+  var linked=MENU.find(function(g){return location.hash==="#g-"+g.id});
+  var tab=linked?linked.tab:categories.some(function(t){return t[0]===requested})?requested:"pick",q="";
+  var tabsEl=$("#tabs");
+  tabsEl.innerHTML=[["pick","Can't decide?"]].concat(categories).map(function(t){
+    return '<button type="button" data-t="'+esc(t[0])+'"'+(t[0]===tab?' class="on"':'')+'>'+esc(t[1])+'</button>'
+  }).join("");
   function draw(){
-    drawSpot();
+    mspot.hidden=tab!=="pick"||!!q;
     var h="";MENU.forEach(function(g){
-      if(tab!=="all"&&g.tab!==tab)return;
+      if(tab!=="pick"&&g.tab!==tab)return;
       var rows=g.items.filter(function(it){return !q||(it[0]+" "+g.title+" "+(it[2]||"")).toLowerCase().indexOf(q)>-1});
       if(!rows.length)return;
       var gi=GROUP_IMG[g.id]||["photos/06_nutty_mania.jpg","50% 40%"];
@@ -245,7 +235,7 @@ if(mroot){
         return '<div class="row" data-id="'+esc(id)+'"><div class="nm">'+esc(it[0])+(it[2]?'<small>'+esc(it[2])+'</small>':'')+'</div><span class="pr">'+rs(it[1])+'</span><div class="qty"><button class="minus" data-add="-1" data-id="'+esc(id)+'" aria-label="Remove one '+esc(it[0])+'">−</button><span class="n">0</span><button data-add="1" data-id="'+esc(id)+'" aria-label="Add '+esc(it[0])+'">+</button></div></div>'}).join("")+'</div></section>'});
     mroot.innerHTML=h||'<p class="empty">No items match "'+esc(q)+'".</p>';savedShop?.hearts(mroot);sync()}
   $$("button",tabsEl).forEach(function(x){x.setAttribute("aria-pressed",x.classList.contains("on"))});
-  tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});draw()});
+  tabsEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;tab=b.dataset.t;if(tab==="pick"){q="";$("#search").value=""}$$("button",tabsEl).forEach(function(x){x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});draw()});
   var searchFrame;
   $("#search").addEventListener("input",function(e){
     var next=e.target.value.trim().toLowerCase();
