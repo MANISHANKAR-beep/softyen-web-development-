@@ -296,7 +296,11 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
    if(unread.has(o.id))localStorage.setItem(openedKey,JSON.stringify([...opened().add(o.id)]))
   }
  }}><summary className="grid">
- <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at))}</small></b><span>{o.name&&<strong className="pickupName">{o.name}</strong>}{itemName(o.items[0])} × {o.items[0].quantity}{o.items.length>1?' + '+(o.items.length-1)+' more':''}</span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
+ <b>{unread.has(o.id)&&<i className="newDot" role="img" aria-label="New order"/>}{code(o)}<small style={{display:'block'}}>{format(day(created_at))}</small></b>
+ <span className="orderItems">
+ {o.name&&<strong className="pickupName">{o.name}</strong>}
+ {o.items.map((item,index)=><span className="orderItem" key={index}>{itemName(item)} <bdi>× {item.quantity}</bdi></span>)}
+ </span><span>{o.pickup?date(o.pickup):'Unscheduled'}</span>
  <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Pay at pickup':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
  <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>

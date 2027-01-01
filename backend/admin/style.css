@@ -151,3 +151,7 @@ fieldset,dialog{border:0;margin:0;padding:0;min-width:0}dialog{margin:auto;borde
 .sessions{margin-top:24px;border-top:1px solid #eaded5;padding-top:18px;overflow-wrap:anywhere}
 .status[data-state=Reconnecting]:before{background:#b66400;box-shadow:0 0 0 4px #ffedc1}
 .status[data-state=Offline]:before{background:#bb3838;box-shadow:0 0 0 4px #fce1de}
+.orderItems{min-width:0;overflow-wrap:anywhere}
+.orderItem{display:block}
+.orderItem+.orderItem{margin-top:4px}
+.orderItem bdi{white-space:nowrap;font-weight:700}
