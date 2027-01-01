@@ -194,7 +194,7 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
   const active=new Set(source.filter(r=>!paid(r.receipt)&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id))
   mark(prev=>new Set([...prev,...incoming.map(r=>r.receipt.id)].filter(id=>active.has(id))))
   if(incoming.length){
-   void ringOrders(incoming.map(r=>r.receipt.id)).then(ok=>{if(!ok)feedback('Tap Test sound to enable audio')}).catch(()=>feedback('Tap Test sound to enable audio'))
+   void ringOrders(incoming.map(r=>r.receipt.id)).then(ok=>{if(!ok)feedback('Enable audio in Settings → Notifications → Test sound')}).catch(()=>feedback('Enable audio in Settings → Notifications → Test sound'))
   }
  },[source])
  useEffect(()=>{
@@ -202,7 +202,7 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
   // Ring immediately on push. The order refresh also covers missed pushes.
   function pushed(event:MessageEvent){
    if(event.origin===location.origin&&event.data?.type==='orders-changed'&&typeof event.data.id==='string'){
-    void ringOrders([event.data.id]).catch(()=>feedback('Tap Test sound to enable audio'))
+    void ringOrders([event.data.id]).catch(()=>feedback('Enable audio in Settings → Notifications → Test sound'))
    }
   }
   navigator.serviceWorker?.addEventListener('message',pushed)
@@ -308,24 +308,31 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  <button disabled={saving} onClick={()=>act(o,'delete')}>Delete order</button></>}
  </div>}</aside></details>)}
  {!list.length&&<div className="empty">No matching orders</div>}</div>
+ const soundSettings=<section>
+ <h2>Order sounds</h2>
+ <p>Use Test sound to check the order alert. On a PC, open the bell and press Start and test bell. Keep that window open while you work.</p>
+ <div className="ringBar">
+ <span role="status">{soundResult}</span>
+ <button onClick={()=>window.open(url?"/admin/bell.html":"./bell.html","_blank","noopener,popup,width=430,height=360")}>Open PC bell</button>
+ <button onClick={testTone}>Test sound</button>
+ </div>
+ <details className="soundHelp"><summary>Sound while using POSItEasy</summary>
+ <p>Enable order alerts on this tablet. In Android, allow Chrome notifications and choose Alerting for Softyen. Check notification volume and Do Not Disturb.</p>
+ <p>Android controls the background sound. If your tablet supports custom notification tones, <a download="softyen-ting.wav" href={url?'/admin/softyen-ting.wav':'./softyen-ting.wav'}>download the ting</a> and select it in the notification settings.</p></details>
+ </section>
  return <div className={page===1?'shell ordersPage':'shell'}>
 
  {open&&<button className="shade" aria-label="Close menu" onClick={()=>toggle(false)}/>}
  <nav className={open?'open':''}><div className="brand"><img width="55" src="/logo.jpg" alt=""/>Softyen</div>
  <small>WORKSPACE</small>
- {pages.map((p,i)=>{const Icon=icons[i];return (owner||i===1)&&<button className={page===i?'active':''} key={p} onClick={()=>go(i)}><Icon/>{p}</button>})}
+ {pages.map((p,i)=>{const Icon=icons[i];return (owner||i===1||i===7)&&<button className={page===i?'active':''} key={p} onClick={()=>go(i)}><Icon/>{p}</button>})}
  <div className="bottom"><span><Store/> Sowcarpet</span>{(url||initial!=="trial")&&<button onClick={leave}><LogOut/> Sign out</button>}</div></nav>
  <main><header><button className="mobile" aria-label="Open menu" onClick={()=>toggle(true)}><Menu/></button><span className="status" role="status" data-state={connection}>{url?connection:'Test orders'}</span><span className="role"><ShieldCheck/>{owner?'Owner':'Staff'}</span></header>
  {page!==4&&<div className="between title"><h1>{pages[page]}</h1><span><CalendarDays/>{format(today,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span></div>}
  <div className="ringBar">
  <button className="ringCount" onClick={()=>go(1)} aria-live="polite">{unread.size>0&&<i className="newDot"/>}{unread.size} new {unread.size===1?'order':'orders'}</button>
- <span role="status">{soundResult}</span>
- <button onClick={()=>window.open(url?"/admin/bell.html":"./bell.html","_blank","noopener,popup,width=430,height=360")}>Open PC bell</button>
- <button onClick={testTone}>Test sound</button>
+ {page!==7&&soundResult.startsWith('Enable audio')&&<span role="status">{soundResult}</span>}
  </div>
- {page===1&&<details className="soundHelp"><summary>Sound while using POSItEasy</summary>
- <p>Enable order alerts on this tablet. In Android, allow Chrome notifications and choose Alerting for Softyen. Check notification volume and Do Not Disturb.</p>
- <p>Android controls the background sound. If your tablet supports custom notification tones, <a download="softyen-ting.wav" href={url?'/admin/softyen-ting.wav':'./softyen-ting.wav'}>download the ting</a> and select it in the notification settings.</p></details>}
  {notice&&<p role="status">{notice}</p>}
  {owner&&page===0&&<>
  <h3>Today in Chennai</h3>{metrics(now)}
@@ -347,9 +354,10 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  {owner&&page===11&&<Galleria token={token}/>}
  {owner&&page===5&&<Catalogue token={token}/>}
  {owner&&page===6&&<Staff token={token}/>}
- {owner&&page===7&&<Preferences token={token}><Ordering token={token}/>
+ {owner&&page===7&&<Preferences token={token} soundSettings={soundSettings}><Ordering token={token}/>
 
  <section><h2>Sowcarpet · Chennai</h2><p>82, Amman Koil Street, Kondithope · +91 96770 25238</p><div className="row">Service <b>Takeaway only</b></div><div className="row">Time zone <b>Asia/Kolkata</b></div><div className="row">Backup refresh<select value={refresh} onChange={e=>{localStorage.setItem('deskRefresh',e.target.value);setRefresh(+e.target.value)}}>{[15,30,60].map(n=><option key={n} value={1000*n}>{n} seconds</option>)}</select></div></section></Preferences>}
+ {page===7&&!owner&&<><h2>Notifications</h2>{soundSettings}</>}
  {url&&!owner&&page===1&&<AlertPreference token={token}/>}
  <footer>Softyen · Sowcarpet · Backup refresh every {refresh/1000} seconds{page===4&&" · Traffic refreshes every minute"}</footer></main></div>
 }

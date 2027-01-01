@@ -15,7 +15,7 @@ function sample():Status{
 }
 const sections=['Ordering','Notifications','Security & backups']
 const icons=[Clock3,Bell,ShieldCheck]
-export function Preferences({token,children}:{token:string,children:React.ReactNode}){
+export function Preferences({token,children,soundSettings}:{token:string,children:React.ReactNode,soundSettings:React.ReactNode}){
  const [tab,select]=useState(0),[status,set]=useState<Status|undefined>(()=>url?undefined:sample())
  const [busy,lock]=useState(false),[error,fail]=useState('')
  async function update(operation='read',device?:string,setting?:string){
@@ -38,6 +38,7 @@ export function Preferences({token,children}:{token:string,children:React.ReactN
  <div className="an-tabs prefs" role="group" aria-label="Settings sections">{sections.map((label,i)=>{
  const Icon=icons[i];return <button key={label} disabled={busy} aria-pressed={tab===i} onClick={()=>select(i)}><Icon/>{label}</button>})}</div>
  {tab===0?children:<>
+ {tab===1&&soundSettings}
  {tab===1&&url&&<AlertPreference token={token}/>}
  <section className="reliability">
  <div className="between"><h2>{tab===1?'Registered devices':'Database protection'}</h2>
