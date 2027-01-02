@@ -103,7 +103,7 @@ Deno.serve(async req=>{
    const {revision,entries}=preflight.menu
    const menu={...site,...renderCatalog(site,entries??seed(site))}
    const payload=buildReceipt(data,menu)
-   if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod})
+   if(data.pickupMethod) Object.assign(payload,{payment:data.pickupMethod,paymentStatus:'paid',paymentBasis:'customer_choice',paidAt:new Date().toISOString()})
    const visit=req.headers.get('x-softyen-visit')
    if(visit&&uuid.test(visit))Object.assign(payload,{trackingVisit:visit})
    saved=await rpc('edge_pickup',{...args,revision,payload})

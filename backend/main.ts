@@ -54,7 +54,7 @@ export {checkout,hash}
 export function buildReceipt(data:z.infer<typeof checkout>,menu=site){
       if(data.pickup && !(Date.parse(data.pickup)>Date.now())) throw new BadRequestException('Choose a future pickup')
       const items=data.items.map(i=>price(i,data.pickup,menu))
-      const receipt={...data,id:randomUUID(),items,totalPaise:items.reduce((sum,i)=>sum+i.totalPaise,0),status:'confirmed',paymentStatus:'unpaid'}
+      const receipt={...data,id:randomUUID(),items,totalPaise:items.reduce((sum,i)=>sum+i.totalPaise,0),status:'confirmed',...(data.pickupMethod?{payment:data.pickupMethod,paymentStatus:'paid',paymentBasis:'customer_choice',paidAt:new Date().toISOString()}:{paymentStatus:'unpaid'})}
       if(data.expectedPaise!==undefined && data.expectedPaise!==receipt.totalPaise) throw new ConflictException("Menu prices have changed. Refresh and rebuild your cart.")
       return receipt
 }

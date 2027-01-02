@@ -38,10 +38,14 @@ test('takeaway API',async t=>{
   assert.equal((await get('summary',staff)).status,403)
   assert.deepEqual(await (await get('summary',owner)).json(),{orders:2,unpaid_paise:78000})
  })
- await t.test('counter methods start unpaid',async()=>{
+ await t.test('counter methods count as paid on order submission',async()=>{
   for(const pickupMethod of ['cash','upi','card']){
    const order=await (await post({...body,pickupMethod})).json()
-   assert.equal(order.paymentStatus,'unpaid')
+   assert.equal(order.paymentStatus,'paid')
+   assert.equal(order.payment,pickupMethod)
+   assert.equal(order.paymentBasis,'customer_choice')
+   assert.ok(Date.parse(order.paidAt))
+   assert.equal(order.paidBy,undefined)
    assert.equal(order.pickupMethod,pickupMethod)
   }
  })

@@ -17,7 +17,7 @@ import {createAccount,team,url,dashboard,manageOrder,signInAccount,logout} from 
 import {useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Eye,EyeOff,Search,LogOut,CakeSlice,ShoppingBag,Wallet,ChevronDown,Store,LayoutDashboard,ChartColumn,Users,Settings,BookOpen,ChevronLeft,ChevronRight,CalendarDays,IndianRupee,Menu,X,ArrowRight,Clock,ShieldCheck,Download} from "lucide-react"
-type Order={orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
+type Order={paymentBasis?:string,orderNumber?:number,pickupMethod?:string,paidAt?:string,status?:string,beforeDelete?:string,paymentStatus?:string,payment?:string,name?:string,note?:string,id:string,phone:string,totalPaise:number,pickup?:string,items:{id:string,quantity:number,grams?:number,message?:string,instructions?:string,extras:string[]}[]}
 type Row={created_at:string,receipt:Order}
 const money=(v:number)=>'₹'+(v/100).toLocaleString('en-IN')
 const date=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
@@ -186,12 +186,12 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
    if(key.startsWith('orders-opened-')&&key!==openedKey)localStorage.removeItem(key)
   }
  },[openedKey])
- const [unread,mark]=useState(()=>new Set(source.filter(r=>!seen.has(r.receipt.id)&&day(r.created_at)===day(Date.now())&&r.receipt.paymentStatus==='unpaid'&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id)))
+ const [unread,mark]=useState(()=>new Set(source.filter(r=>!seen.has(r.receipt.id)&&day(r.created_at)===day(Date.now())&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id)))
  const known=useRef(new Set(source.map(r=>r.receipt.id)))
  useEffect(()=>{
-  const incoming=source.filter(({receipt:o})=>!known.current.has(o.id)&&!seen.has(o.id)&&o.status!=='cancelled'&&o.status!=='deleted'&&!paid(o))
+  const incoming=source.filter(({receipt:o})=>!known.current.has(o.id)&&!seen.has(o.id)&&o.status!=='cancelled'&&o.status!=='deleted')
   for(const row of source)known.current.add(row.receipt.id)
-  const active=new Set(source.filter(r=>!paid(r.receipt)&&r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id))
+  const active=new Set(source.filter(r=>r.receipt.status!=='cancelled'&&r.receipt.status!=='deleted').map(r=>r.receipt.id))
   mark(prev=>new Set([...prev,...incoming.map(r=>r.receipt.id)].filter(id=>active.has(id))))
   if(incoming.length){
    void ringOrders(incoming.map(r=>r.receipt.id)).then(ok=>{if(!ok)feedback('Enable audio in Settings → Notifications → Test sound')}).catch(()=>feedback('Enable audio in Settings → Notifications → Test sound'))
@@ -303,9 +303,9 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  </span><span>{o.pickup?date(o.pickup):'-'}</span>
  <span><em className={paid(o)?'paid':''}>{o.status==='cancelled'?'Cancelled':o.status==='deleted'?'Deleted':paid(o)?'Paid':o.paymentStatus==='unpaid'?'Pay at pickup':'Unverified'}</em> <span className="payMethod">{paid(o)?methods[o.payment||'']:choice(o)}</span></span><b>{money(o.totalPaise)}</b><ChevronDown/></summary>
  <aside>{o.name&&<b>{o.name} · </b>}+91 {o.phone} · Ordered {date(created_at)} IST
- <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Collected by <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
+ <p className="paymentFacts">Customer chose <strong>{choice(o)}</strong>{paid(o)&&<> · Recorded as <strong>{methods[o.payment||'']||'Not recorded'}</strong></>}</p>
  {o.items.map((i,k)=><p key={k}>{i.quantity} × {itemName(i)} {i.grams&&i.grams+' g'} {i.extras.join(', ')} {i.message&&' · Cake text: '+i.message} {i.instructions}</p>)}{o.note&&<p>{o.note}</p>}
- {owner&&o.paidAt&&<p>Collected {date(o.paidAt)} IST</p>}
+ {owner&&o.paidAt&&<p>{o.paymentBasis==='customer_choice'?'Automatically counted as paid':'Collected'} {date(o.paidAt)} IST</p>}
  {owner&&page===1&&<div className="orderActions">
  {o.status==='deleted'?<button disabled={saving} onClick={()=>act(o,'restore')}>Restore order</button>:<>
  {o.status==='confirmed'&&<button disabled={saving} onClick={()=>act(o,'cancel')}>Cancel order</button>}
@@ -345,7 +345,7 @@ function Desk({connection,rows:source,token,replace,owner,leave,refresh,setRefre
  {!next.length&&<div className="empty"><CakeSlice/>No upcoming pickups</div>}</section>
  <section><div className="between"><h2>Recent orders</h2><button className="link" onClick={()=>go(1)}>View all <ArrowRight/></button></div>{table(rows.slice(0,5))}</section></>}
  {(page===1||owner&&page===3)&&<>
- {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>The customer’s payment method is final. Payments are collected at the counter.</p></>}
+ {page===3&&<><h3>All orders · Pay at pickup</h3>{metrics(rows)}<p>New orders count as paid using the customer’s selection. Collect payment at the counter.</p></>}
  <section><div className="filters"><label><Search/><input aria-label="Search orders" placeholder="Search ID, name, phone or item" value={q} onChange={e=>search(e.target.value)}/></label>
  <input type="date" aria-label="Order date" value={when} onChange={e=>pick(e.target.value)}/>
  <select aria-label="Filter orders" value={filter} onChange={e=>select(e.target.value)}>{['All','Cakes','Unpaid','Paid',...(owner&&page===1?['Cancelled','Deleted']:[])].map(v=><option key={v}>{v==='Unpaid'?'Pay at pickup':v}</option>)}</select>
