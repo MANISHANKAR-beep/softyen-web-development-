@@ -3,8 +3,6 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
 var SHOP=window.SHOP,MENU=window.MENU,CAKES=window.CAKES,EXTRAS=window.EXTRAS;
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function rs(n){return "₹"+n}
-function sget(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function sset(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 /* item lookup */
 var ITEMS={};
 function indexItems(){
@@ -47,7 +45,13 @@ if(livePickup){
   });
 }
 var cartStorage=livePickup?"softyen-connected-cart":"softyen-cart";
-var cart={};try{cart=JSON.parse(sget(cartStorage)||"{}")||{}}catch(e){cart={}}
+var cartInMemory=false;
+function readCart(){
+  if(cartInMemory)return cart;
+  try{return JSON.parse(localStorage.getItem(cartStorage)||"{}")||{}}
+  catch(e){return cart||{}}
+}
+var cart=readCart();
 function reconcile(){
 if(livePickup&&window.revision){
  var changed=false;
@@ -68,7 +72,24 @@ if(livePickup&&window.revision){
 }
 }
 reconcile();
-function save(){sset(cartStorage,JSON.stringify(cart))}
+function save(){
+  try{
+    if(count())localStorage.setItem(cartStorage,JSON.stringify(cart));
+    else localStorage.removeItem(cartStorage);
+    cartInMemory=false;
+  }catch(e){cartInMemory=true}
+}
+// History restores and other tabs can hold a pre-checkout copy.
+function refreshCart(){
+  if(pending)return false;
+  var stored=readCart();
+  if(JSON.stringify(stored)===JSON.stringify(cart))return false;
+  cart=stored;
+  if(!count())$('#cnote').value='';
+  if(dr.open)step(1);
+  sync();
+  return true;
+}
 function count(){var n=0;for(var k in cart)n+=cart[k].qty;return n}
 function total(){var t=0;for(var k in cart)t+=cart[k].qty*cart[k].price;return t}
 function addItem(id,obj,d){var c=cart[id];if(!c){if(d<=0)return;c=cart[id]={name:obj.name,price:obj.price,note:obj.note||"",qty:0}}
@@ -135,7 +156,7 @@ if(checkoutEnabled){
   resetPayment();
   $('#cpay').addEventListener('click',resetPayment);
   submit.onclick=async function(){
-    if(pending||needInfo()||!count())return;
+    if(pending||refreshCart()||!count()||needInfo())return;
     var payload={name:$('#cname').value.trim(),phone:$('#cphone').value.replace(/\D/g,'').slice(-10),
       note:$('#cnote').value.trim(),payment:'at_pickup',pickupMethod:$('input[name=pm]:checked').value,expectedPaise:total()*100,items:[]};
     for(var id in cart){
@@ -165,16 +186,24 @@ if(checkoutEnabled){
       if(!response.ok)throw Error();
       var receipt=await response.json();
       if(!receipt.id||receipt.status!=='confirmed')throw Error();
-      savedShop?.remember(receipt,JSON.parse(snapshot));
-      sessionStorage.removeItem(storageKey);
-      if(JSON.stringify(cart)===snapshot){
-        cart={};save();sync();$('#cnote').value='';
-      }
+      // Retain the receipt snapshot, but remove submitted quantities from the shared cart.
+      var ordered=JSON.parse(snapshot);
+      cart=readCart();
+      Object.keys(ordered).forEach(function(id){
+        if(!cart[id])return;
+        cart[id].qty-=ordered[id].qty;
+        if(cart[id].qty<=0)delete cart[id];
+      });
+      save();
       pending=false;
+      $('#cnote').value='';
+      sync();
+      try{sessionStorage.removeItem(storageKey)}catch(e){}
+      try{savedShop?.remember(receipt,ordered)}catch(e){}
       // Keep a plain confirmation if the animated dialog isn't supported.
       if(livePickup && checkoutEnabled.dataset.key){
         try{
-          if(require('./receipt.js').showReceipt(receipt,payload,JSON.parse(snapshot))){
+          if(require('./receipt.js').showReceipt(receipt,payload,ordered)){
             openCart(false);return;
           }
         }catch(error){console.warn('Using the standard order confirmation.')}
@@ -510,5 +539,10 @@ var cf=$("#contactform");
 if(cf){function cw(){var n=$("#c-name").value.trim(),m=$("#c-msg").value.trim();
   var t="Hi Softyen"+(n?", this is "+n:"")+"."+(m?"\n"+m:"");$("#c-wa").href="https://wa.me/"+SHOP.wa+"?text="+encodeURIComponent(t)}
   cf.addEventListener("input",cw);cf.addEventListener("submit",function(e){e.preventDefault()});cw()}
+window.addEventListener('pageshow',refreshCart);
+window.addEventListener('storage',function(e){
+  if(e.key===cartStorage||e.key===null)refreshCart();
+});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshCart()});
 sync();
 })();
