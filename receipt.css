@@ -103,21 +103,17 @@ html:has(.sy-bill[open]) { overflow: hidden }
 .sy-signoff { display:flex; align-items:center; gap:8px; margin-top:19px; justify-content:center;
   font-size:13px; font-weight:800; color:#76442d; text-align:center }
 .sy-signoff::before,.sy-signoff::after { content:""; flex:1; height:1px; background:#d2c4b5 }
-.sy-controls {
-  flex:none; width:min(402px,100%); margin:0 auto; padding:0 13px max(16px,env(safe-area-inset-bottom));
-  color:#fffbf0; display:flex; align-items:center; justify-content:space-between; gap:8px;
-  font-size:14px; font-weight:800; font-variant-numeric:tabular-nums;
-}
-.sy-left { font-size:13px; text-shadow:0 1px 3px #170802 }
-.sy-controls button { font:inherit; color:inherit; background:#30180fba; border:1px solid #fff7dc9c;
-  padding:0 16px; min-height:44px; border-radius:24px; cursor:pointer }
-.sy-controls .sy-done { color:#3d1a0b; background:#ffbc17; border-color:#ffd460; min-width:84px }
-.sy-controls button:hover { filter:brightness(1.15) }
-.sy-controls button:focus-visible { outline:3px solid white }
+.sy-left {align-self:center;flex:none;margin-top:max(6px,env(safe-area-inset-top));background:#36190f;color:#fff4d3;font-weight:800;padding:6px 16px;border-radius:24px;font-variant-numeric:tabular-nums}
+.sy-bill .sy-window {padding-top:10px}
+.sy-offer{margin:20px auto 0;width:var(--slip);padding:15px 18px 12px;background:#fff1cc;border-radius:18px;border:2px solid #522819;color:#522819;box-shadow:0 4px #522819;text-align:center}
+.sy-offer strong{font:23px/1.15 var(--display)}
+.sy-offer p{margin:5px 0 9px;font:600 15px/1.25 var(--text)}
+.sy-offer button{font:800 14px var(--text);border:0;background:transparent;color:#522819;min-height:44px;cursor:pointer;padding:0 10px}
+.sy-offer button:first-of-type{background:#ffb700;border:2px solid #522819;border-radius:30px;padding:0 16px;box-shadow:0 3px #522819}
+.sy-offer small{display:block;margin-top:9px;font-size:12px}
 @media(max-width:400px),(max-height:720px) {
   .sy-bill { --lip:68px }
   .sy-window { padding:18px 8px 12px }
-  .sy-controls { padding-top:5px }
   .sy-paper { padding:18px 14px 14px }
   .sy-head img { width:60px; height:45px; margin-bottom:7px }
   .sy-bill table,.sy-facts { margin-block:10px; font-size:13px }
@@ -127,14 +123,11 @@ html:has(.sy-bill[open]) { overflow: hidden }
   .sy-bill th { font-size:10px }
   .sy-amount { padding-top:6px }
   .sy-signoff { margin-top:11px; font-size:12px }
-  .sy-controls { padding-inline:9px; font-size:13px }
-  .sy-controls button { padding-inline:11px; min-width:68px }
 }
 @media(prefers-reduced-motion:no-preference) {
   .sy-housing { animation: sy-settle .42s cubic-bezier(.2,.8,.32,1.2) both }
   .sy-power i { animation: sy-blink .22s .2s steps(2) 7 }
   .sy-paper { animation:sy-print 1.65s .28s linear backwards }
-  .sy-controls { animation:sy-appear .3s 1.5s ease-out backwards }
   @keyframes sy-settle {
     from { transform: translateY(-24px) rotateX(32deg) scale(.94); opacity:0 }
     to { transform: translateY(0) rotateX(0deg) scale(1); opacity:1 }
@@ -160,5 +153,4 @@ html:has(.sy-bill[open]) { overflow: hidden }
   .sy-paper { padding-inline:12px }
   .sy-bill table { font-size:12px }
   .sy-left { font-size:12px }
-  .sy-controls { gap:4px }
 }

@@ -1,8 +1,15 @@
-export function setupUpdates(button,api){
+export function setupUpdates(button,api,offer=false){
  const info=button.nextElementSibling
  const preview=api.content.startsWith('/mock')
  let subscribed=false
- const label=()=>button.textContent=subscribed?'Turn off notifications':'Enable notifications'
+ const label=()=>{
+  if(offer){
+   button.hidden=subscribed
+   if(subscribed&&!preview)info.textContent='Shop updates enabled. Manage them under ♥ → Shop updates.'
+   return
+  }
+  button.textContent=subscribed?'Turn off notifications':'Enable notifications'
+ }
  async function post(action,device){
   const r=await fetch(api.content,{method:'POST',headers:{apikey:api.dataset.key,'Content-Type':'application/json','x-softyen-mode':'customer'},body:JSON.stringify({action,device})})
   if(!r.ok)throw Error()
@@ -39,13 +46,15 @@ export function setupUpdates(button,api){
   finally{label();button.disabled=false}
  }
  return async()=>{
-  if(preview)return
+  if(preview)return true
+  if(offer&&(!supported||Notification.permission==='denied'))return false
   if(!supported){button.hidden=true;info.textContent='Notifications are unavailable in this browser.';return}
   button.disabled=true
   try{
    const reg=await navigator.serviceWorker.getRegistration(scope)
    subscribed=reg?.scope===scope&&!!await reg.pushManager.getSubscription()
    label()
+   return !subscribed
   }catch{info.textContent='Check your browser settings.'}
   finally{button.disabled=false}
  }

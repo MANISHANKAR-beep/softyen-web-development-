@@ -1,3 +1,4 @@
+import {setupUpdates} from './customer/updates.js'
 // Render only a confirmed checkout. Keep the bill in memory for this dialog only.
 const rupees = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2
@@ -20,6 +21,7 @@ export function showReceipt(receipt, order, cart) {
   bill.className = 'sy-bill'
   bill.setAttribute('aria-labelledby', 'sy-confirmation')
   bill.innerHTML = `
+    <div class="sy-left" role="timer"></div>
     <div class="sy-window" tabindex="0" autofocus role="region" aria-label="Pickup receipt">
       <div class="sy-machine">
         <div class="sy-housing" aria-hidden="true">
@@ -53,11 +55,6 @@ export function showReceipt(receipt, order, cart) {
           </div>
         </div>
       </div>
-    </div>
-    <div class="sy-controls">
-      <span class="sy-left"></span>
-      <button class="sy-hold" type="button">Keep open</button>
-      <button class="sy-done" type="button">Done</button>
     </div>`
   const find = selector => bill.querySelector(selector)
   find('.sy-ref').textContent = 'Order #' + (receipt.orderNumber ?? receipt.id.slice(0, 6).toUpperCase())
@@ -93,8 +90,6 @@ export function showReceipt(receipt, order, cart) {
   find('.sy-amount b').textContent = money(receipt.totalPaise)
 
   const left = find('.sy-left')
-  const hold = find('.sy-hold')
-  let paused = false
   let remaining = 50000
   let timer
   let last
@@ -107,18 +102,11 @@ export function showReceipt(receipt, order, cart) {
   }
   function schedule() {
     clearInterval(timer)
-    if (paused || document.hidden || !bill.open) return
+    if (document.hidden || !bill.open) return
     last = performance.now()
     tick()
     timer = setInterval(tick, 250)
   }
-  hold.onclick = () => {
-    paused = !paused
-    hold.textContent = paused ? 'Resume' : 'Keep open'
-    if (paused) left.textContent = 'Timer paused'
-    schedule()
-  }
-  find('.sy-done').onclick = () => bill.close()
   bill.onclose = () => {
     clearInterval(timer)
     document.removeEventListener('visibilitychange', schedule)
@@ -129,5 +117,16 @@ export function showReceipt(receipt, order, cart) {
   document.addEventListener('visibilitychange', schedule)
   left.textContent = 'Closes in 50s'
   schedule()
+  const api = document.querySelector('meta[name="pickup-api"]')
+  if (api) {
+    const card = document.createElement('section')
+    card.className = 'sy-offer'
+    card.innerHTML = '<strong>Stay in the Softyen loop!</strong><p>Get occasional notifications about new flavours, cakes and shop announcements.</p><button type="button">Enable updates</button><small role="status"></small>'
+    const button = card.querySelector('button')
+    const check = setupUpdates(button, api, true)
+    check().then(available => {
+      if (available && bill.open) find('.sy-window').append(card)
+    })
+  }
   return true
 }
